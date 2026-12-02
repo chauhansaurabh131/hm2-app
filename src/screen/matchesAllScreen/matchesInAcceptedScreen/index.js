@@ -12,11 +12,21 @@ import {
   TextInput,
   ActivityIndicator,
   Platform,
+  ScrollView,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, {
+  Defs,
+  LinearGradient as SvgLinearGradient,
+  Stop,
+  Rect,
+  Circle,
+} from 'react-native-svg';
 import {useDispatch, useSelector} from 'react-redux';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {icons, images} from '../../../assets';
 import LinearGradient from 'react-native-linear-gradient';
-import {fontFamily, fontSize, hp} from '../../../utils/helpers';
+import {fontFamily, fontSize, hp, wp} from '../../../utils/helpers';
 import {useNavigation} from '@react-navigation/native';
 import {createShimmerPlaceholder} from 'react-native-shimmer-placeholder';
 import {colors} from '../../../utils/colors';
@@ -91,19 +101,26 @@ const MatchesInAcceptedScreen = () => {
     if (!str) {
       return '';
     }
-    return str.charAt(0).toUpperCase() + str.slice(1).toLowerCase();
+    return String(str)
+      .replace(/([a-z])([A-Z])/g, '$1 $2')
+      .replace(/_/g, ' ')
+      .trim()
+      .split(/\s+/)
+      .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+      .join(' ');
   };
 
   const openModal = async item => {
     console.log(' === openModal___ ===> ', item?.friendList?._id);
 
     try {
-      // setLoading(true); // Show loading indicator
+      setSelectedUser(item?.friendList || item);
       setPercentageLoader(item._id);
 
       // Call the API to get match details
+      const targetId = item?.friendList?._id || item?.user?._id || item?._id;
       const response = await fetch(
-        `${BASE_URL}/api/v1/user/user/get-match-user/${item?.friendList?._id}`,
+        `${BASE_URL}/api/v1/user/user/get-match-user/${targetId}`,
         {
           method: 'GET',
           headers: {
@@ -119,7 +136,7 @@ const MatchesInAcceptedScreen = () => {
         // Here you can process the match data and update your modal content
         // For example, you might want to store it in state:
         // setMatchDetails(matchData);
-        setPercentageMatchData(matchData?.data[0]);
+        setPercentageMatchData(matchData?.data?.[0] || matchData?.data || null);
 
         setPercentageLoader(null);
         setModalVisible(true); // Open the modal after data is fetched
@@ -367,16 +384,22 @@ const MatchesInAcceptedScreen = () => {
     console.log(' === onSendMessagePress ===> ', userData);
 
     sheetRef.current.close();
+    const activeRequestId = userData?._id || userData?.requestId || allDataShare?._id;
+    const enrichedUserData = {
+      ...userData,
+      requestId: activeRequestId,
+      friendshipRequestId: activeRequestId,
+    };
 
     if (Platform.OS) {
       setTimeout(() => {
         navigation.navigate('ChatUserScreen', {
-          userData,
+          userData: enrichedUserData,
         });
       }, 200);
     } else {
       navigation.navigate('ChatUserScreen', {
-        userData,
+        userData: enrichedUserData,
       });
     }
   };
@@ -395,6 +418,12 @@ const MatchesInAcceptedScreen = () => {
 
   // UN-FRIEND FUNCTION
   const handleConfirmUnFriend = () => {
+    const friendId = allDataShare?.friendList?._id || allDataShare?.lastInitiatorUser;
+    const myId = user?.user?._id || user?.user?.id;
+    if (myId && friendId) {
+      AsyncStorage.removeItem(`@chat_consent_req_${myId}_${friendId}`).catch(() => {});
+      AsyncStorage.removeItem(`@chat_consent_${myId}_${friendId}`).catch(() => {});
+    }
     dispatch(
       accepted_Decline_Request(
         {
@@ -946,6 +975,377 @@ const MatchesInAcceptedScreen = () => {
     ),
   };
 
+  const defaultPartnerPreferences = [
+    {
+      id: 1,
+      icon: icons.matches_warning_Icon,
+      iconColor: '#EA580C',
+      iconBackground: '#FFF7ED',
+      label: 'Religion',
+      value: 'Hindu',
+      isMatched: true,
+    },
+    {
+      id: 2,
+      icon: icons.up_Down_Arrow_Icon,
+      iconColor: '#6366F1',
+      iconBackground: '#EEF2FF',
+      label: 'Height Range',
+      value: '4.5 to 5.3 ft',
+      isMatched: true,
+    },
+    {
+      id: 3,
+      icon: icons.match_Calender_Icon,
+      iconColor: '#3B82F6',
+      iconBackground: '#EFF6FF',
+      label: 'Age Preference',
+      value: '27 – 34 Years',
+      isMatched: true,
+    },
+    {
+      id: 4,
+      icon: icons.matches_Payment_Icon,
+      iconColor: '#14B8A6',
+      iconBackground: '#F1EFFF',
+      label: 'Income',
+      value: '10 - 20 Lacs',
+      isMatched: true,
+    },
+    {
+      id: 5,
+      icon: icons.match_Weight_Icon,
+      iconColor: '#14B8A6',
+      iconBackground: '#F0FDFA',
+      label: 'Weight',
+      value: '52 to 68 kg',
+      isMatched: true,
+    },
+    {
+      id: 6,
+      icon: icons.match_Caste_Icon,
+      iconColor: '#FAF5FF',
+      iconBackground: '#FAF5FF',
+      label: 'Caste',
+      value: 'Patel',
+      isMatched: true,
+    },
+    {
+      id: 7,
+      icon: icons.match_Location_Icon,
+      iconColor: '#F43F5E',
+      iconBackground: '#FFF1F2',
+      label: 'Preferred City',
+      value: 'Delhi, Mumbai, New York',
+      isMatched: true,
+    },
+    {
+      id: 8,
+      icon: icons.match_Preferred_Icon,
+      iconColor: '#06B6D4',
+      iconBackground: '#ECFEFF',
+      label: 'Preferred States',
+      value: 'Gujarat, Rajasthan, Goa',
+      isMatched: true,
+    },
+    {
+      id: 9,
+      icon: icons.matches_Interests_Icon,
+      iconColor: '#06B6D4',
+      iconBackground: '#F5FFEC',
+      label: 'Preferred Interests',
+      value: 'Reading, Cricket, Walking',
+      isMatched: true,
+    },
+    {
+      id: 10,
+      icon: icons.matches_Diet_Icon,
+      iconColor: '#06B6D4',
+      iconBackground: '#ECEFFF',
+      label: 'Diet',
+      value: 'Vegetarian, Jain',
+      isMatched: true,
+    },
+  ];
+
+  const getFieldConfig = fieldName => {
+    const name = (fieldName || '').toLowerCase();
+    if (name.includes('relig')) {
+      return {
+        icon: icons.matches_warning_Icon,
+        iconColor: '#EA580C',
+        iconBackground: '#FFF7ED',
+        label: 'Religion',
+      };
+    }
+    if (name.includes('height')) {
+      return {
+        icon: icons.up_Down_Arrow_Icon,
+        iconColor: '#6366F1',
+        iconBackground: '#EEF2FF',
+        label: 'Height Range',
+      };
+    }
+    if (name.includes('age')) {
+      return {
+        icon: icons.match_Calender_Icon,
+        iconColor: '#3B82F6',
+        iconBackground: '#EFF6FF',
+        label: 'Age Preference',
+      };
+    }
+    if (name.includes('income')) {
+      return {
+        icon: icons.matches_Payment_Icon,
+        iconColor: '#14B8A6',
+        iconBackground: '#F1EFFF',
+        label: 'Income',
+      };
+    }
+    if (name.includes('weight')) {
+      return {
+        icon: icons.match_Weight_Icon,
+        iconColor: '#14B8A6',
+        iconBackground: '#F0FDFA',
+        label: 'Weight',
+      };
+    }
+    if (name.includes('cast')) {
+      return {
+        icon: icons.match_Caste_Icon,
+        iconColor: '#FAF5FF',
+        iconBackground: '#FAF5FF',
+        label: 'Caste',
+      };
+    }
+    if (name.includes('city')) {
+      return {
+        icon: icons.match_Location_Icon,
+        iconColor: '#F43F5E',
+        iconBackground: '#FFF1F2',
+        label: 'Preferred City',
+      };
+    }
+    if (name.includes('state')) {
+      return {
+        icon: icons.match_Preferred_Icon,
+        iconColor: '#06B6D4',
+        iconBackground: '#ECFEFF',
+        label: 'Preferred States',
+      };
+    }
+    if (name.includes('interest') || name.includes('hobb')) {
+      return {
+        icon: icons.matches_Interests_Icon,
+        iconColor: '#06B6D4',
+        iconBackground: '#F5FFEC',
+        label: 'Preferred Interests',
+      };
+    }
+    if (name.includes('diet')) {
+      return {
+        icon: icons.matches_Diet_Icon,
+        iconColor: '#06B6D4',
+        iconBackground: '#ECEFFF',
+        label: 'Diet',
+      };
+    }
+    if (name.includes('country')) {
+      return {
+        icon: icons.match_Location_Icon,
+        iconColor: '#F43F5E',
+        iconBackground: '#FFF1F2',
+        label: 'Preferred Country',
+      };
+    }
+    return {
+      icon: icons.matches_warning_Icon,
+      iconColor: '#6366F1',
+      iconBackground: '#EEF2FF',
+      label: capitalizeFirstLetter(fieldName),
+    };
+  };
+
+  const formatExpectedValue = (field, expected) => {
+    if (!expected) return 'N/A';
+    if (typeof expected === 'object' && !Array.isArray(expected)) {
+      if (expected.min !== undefined && expected.max !== undefined) {
+        const fieldLower = (field || '').toLowerCase();
+        if (fieldLower.includes('age')) {
+          return `${expected.min} – ${expected.max} Years`;
+        }
+        if (fieldLower.includes('height')) {
+          return `${expected.min} to ${expected.max} ft`;
+        }
+        if (fieldLower.includes('income')) {
+          return `${expected.min} - ${expected.max} Lacs`;
+        }
+        if (fieldLower.includes('weight')) {
+          return `${expected.min} to ${expected.max} kg`;
+        }
+        return `${expected.min} to ${expected.max}`;
+      }
+      if (expected.min !== undefined) return `${expected.min}+`;
+      if (expected.max !== undefined) return `Up to ${expected.max}`;
+    }
+    if (Array.isArray(expected)) {
+      return expected.map(capitalizeFirstLetter).filter(Boolean).join(', ');
+    }
+    if (typeof expected === 'string') {
+      if (expected.includes(',')) {
+        return expected
+          .split(',')
+          .map(s => capitalizeFirstLetter(s.trim()))
+          .filter(Boolean)
+          .join(', ');
+      }
+      return capitalizeFirstLetter(expected);
+    }
+    return capitalizeFirstLetter(String(expected));
+  };
+
+  const displayPreferences =
+    percentageMatchData?.matchedFields && percentageMatchData.matchedFields.length > 0
+      ? percentageMatchData.matchedFields
+          .filter(item => {
+            const field = (item?.field || '').toLowerCase();
+            return !field.includes('country');
+          })
+          .map((item, idx) => {
+            const config = getFieldConfig(item.field);
+            return {
+              id: idx + 1,
+              icon: config.icon,
+              iconColor: config.iconColor,
+              iconBackground: config.iconBackground,
+              label: config.label,
+              value: formatExpectedValue(item.field, item.expected),
+              isMatched: item.isMatched !== false,
+            };
+          })
+      : defaultPartnerPreferences.filter(
+          item => !(item?.label || '').toLowerCase().includes('country'),
+        );
+
+  const matchedCount = displayPreferences.filter(item => item.isMatched).length;
+  const totalCount = displayPreferences.length;
+  const matchedCountText = `${matchedCount} of ${totalCount} Matched`;
+
+  const modalFirstUserImage =
+    user?.user?.profilePic ||
+    user?.user?.profile_picture ||
+    '';
+
+  const modalSecondUserImage =
+    percentageMatchData?.profilePic ||
+    selectedUser?.friendList?.profilePic ||
+    selectedUser?.profilePic ||
+    '';
+
+  const hasValidFirstImage = Boolean(
+    modalFirstUserImage &&
+      typeof modalFirstUserImage === 'string' &&
+      modalFirstUserImage.trim() !== '' &&
+      modalFirstUserImage !== 'null' &&
+      modalFirstUserImage.startsWith('http'),
+  );
+
+  const hasValidSecondImage = Boolean(
+    modalSecondUserImage &&
+      typeof modalSecondUserImage === 'string' &&
+      modalSecondUserImage.trim() !== '' &&
+      modalSecondUserImage !== 'null' &&
+      modalSecondUserImage.startsWith('http'),
+  );
+
+  const modalPartnerName = capitalizeFirstLetter(
+    percentageMatchData?.firstName ||
+      percentageMatchData?.name ||
+      selectedUser?.friendList?.firstName ||
+      selectedUser?.friendList?.name ||
+      selectedUser?.firstName ||
+      selectedUser?.name ||
+      'Partner',
+  );
+
+  const modalCompatibility =
+    percentageMatchData?.matchPercentage ??
+    selectedUser?.matchPercentage ??
+    85;
+
+  const isMatchVerified =
+    percentageMatchData?.isVerified ??
+    selectedUser?.friendList?.isVerified ??
+    selectedUser?.isVerified ??
+    true;
+
+  const matchLookingFor =
+    percentageMatchData?.lookingFor ||
+    selectedUser?.friendList?.lookingFor ||
+    selectedUser?.lookingFor ||
+    'Actively looking';
+
+  const isShortlistedInModal = Boolean(
+    selectedUser?.friendList?.userShortListDetails?.id ||
+    selectedUser?.userShortListDetails?.id ||
+    percentageMatchData?.userShortListDetails?.id,
+  );
+
+  const handleShortlistFromModal = () => {
+    const currentShortlistId =
+      selectedUser?.friendList?.userShortListDetails?.id ||
+      selectedUser?.userShortListDetails?.id ||
+      percentageMatchData?.userShortListDetails?.id;
+    const targetUserId =
+      selectedUser?.friendList?._id ||
+      selectedUser?._id ||
+      percentageMatchData?._id;
+
+    if (currentShortlistId) {
+      removeFromShortlist(currentShortlistId);
+    } else if (targetUserId) {
+      addToShortlist(targetUserId);
+    }
+  };
+
+  const handleSendRequestModal = async () => {
+    const friendId =
+      selectedUser?.friendList?._id ||
+      selectedUser?._id ||
+      percentageMatchData?._id;
+    if (!friendId) {
+      Alert.alert('Error', 'User ID not found');
+      return;
+    }
+    try {
+      const response = await fetch(
+        `${BASE_URL}/api/v1/user/friend/create-friend`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({ friend: friendId }),
+        },
+      );
+      const resData = await response.json();
+      if (response.ok) {
+        Toast.show({
+          type: 'success',
+          text1: 'Request Sent Successfully',
+        });
+      } else {
+        Toast.show({
+          type: 'error',
+          text1: resData?.message || 'Failed to send request',
+        });
+      }
+    } catch (err) {
+      console.error('Error sending request:', err);
+    }
+  };
+
   return (
     <View style={style.container}>
       <View style={style.toastMessageDisplayContainer}>
@@ -1439,333 +1839,666 @@ const MatchesInAcceptedScreen = () => {
       </Modal>
 
       <Modal
-        animationType="none"
-        transparent={true}
         visible={modalVisible}
+        transparent={false}
+        animationType="fade"
         onRequestClose={closeModal}>
-        {/*<TouchableWithoutFeedback onPress={closeModal}>*/}
-
-        <View style={style.modalContainer}>
-          <View style={style.modalBodyStyle}>
-            <View style={style.modalTittleContainer}>
-              <Text style={style.tittleTextModal}>
-                Your Match :
-                <Text style={style.tittleTextNum}>
-                  {' '}
-                  {percentageMatchData?.matchPercentage}%
-                </Text>
-              </Text>
-
-              <TouchableOpacity
-                style={style.cancelIconContainer}
-                onPress={closeModal}>
-                <Image source={icons.x_cancel_icon} style={style.cancelIcon} />
-              </TouchableOpacity>
-            </View>
-
-            <View style={style.matchImageContainer}>
-              <Image
-                source={{uri: user?.user?.profilePic}}
-                style={style.firstImageStyle}
+        <SafeAreaView
+          style={{
+            flex: 1,
+            backgroundColor: "#FFFFFF",
+          }}>
+          {/* =========================================
+              HEADER
+          ========================================= */}
+          <View
+            style={{
+              height: hp(52),
+              paddingHorizontal: wp(20),
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}>
+            {/* LOGO + TITLE */}
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+              }}>
+              <View
+                style={{
+                  width: hp(8),
+                  height: hp(8),
+                  borderRadius: hp(10),
+                  backgroundColor: "#7045EB",
+                }}
               />
 
-              <Image
-                source={{uri: percentageMatchData?.profilePic}}
-                style={style.secondImageStyle}
-              />
-            </View>
-
-            <View style={style.matchNameContainer}>
-              <Image source={icons.couple_icon} style={style.coupleIcons} />
-
-              <Text style={style.matchName}>
-                You &{' '}
-                {capitalizeFirstLetter(
-                  percentageMatchData?.firstName || percentageMatchData?.name,
-                )}{' '}
-                Matched
+              <Text
+                style={{
+                  marginLeft: wp(8),
+                  fontSize: fontSize(12),
+                  fontFamily: fontFamily.poppins700,
+                  color: "#7045EB",
+                }}>
+                HAPMEET MATRIMONY
               </Text>
             </View>
 
-            <View style={style.underLineStyle} />
+            {/* CLOSE BUTTON */}
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={closeModal}
+              style={{
+                width: hp(32),
+                height: hp(32),
+                borderRadius: hp(20),
+                backgroundColor: "#E2E8F0CC",
+                alignItems: "center",
+                justifyContent: "center",
+              }}>
+              <Image
+                source={icons.date_cancel_icon}
+                style={{
+                  width: hp(10),
+                  height: hp(10),
+                  resizeMode: "contain",
+                  tintColor: "#475569",
+                }}
+              />
+            </TouchableOpacity>
+          </View>
 
-            <Text style={style.modalBodyDescription}>
-              Based on Your Partner Preference
-            </Text>
+          {/* =========================================
+              SCROLLABLE CONTENT
+          ========================================= */}
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{
+              paddingBottom: hp(24),
+            }}>
+            {/* =========================================
+                MATCH CARD
+            ========================================= */}
+            <View
+              style={{
+                height: hp(200),
+                marginHorizontal: wp(20),
+                marginTop: hp(8),
+                borderRadius: hp(24),
+                overflow: "hidden",
+                position: "relative",
+                borderWidth: 1,
+                borderColor: "#FFE4E6",
+              }}>
+              {/* GRADIENT BACKGROUND */}
+              <Svg
+                width="100%"
+                height="100%"
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                }}>
+                <Defs>
+                  <SvgLinearGradient
+                    id="matchGradient"
+                    x1="0%"
+                    y1="100%"
+                    x2="100%"
+                    y2="0%">
+                    <Stop offset="0%" stopColor="#DDD6FE" stopOpacity="1" />
+                    <Stop offset="50%" stopColor="#FFFFFF" stopOpacity="1" />
+                    <Stop offset="100%" stopColor="#FECDD3" stopOpacity="1" />
+                  </SvgLinearGradient>
+                </Defs>
 
-            <View style={style.modalBodyContainer}>
-              {step === 1 && (
-                <>
-                  <Text style={style.tittleTextStyle}>
-                    {percentageMatchData?.matchedFields?.[0]?.field
-                      ? capitalizeFirstLetter(
-                          percentageMatchData.matchedFields[0].field,
-                        )
-                      : 'N/A'}
-                  </Text>
-
-                  <View style={style.subTittleContainer}>
-                    <Text style={style.subTittleText}>
-                      {percentageMatchData?.matchedFields?.[0]?.expected?.min ??
-                        'N/A'}{' '}
-                      to{' '}
-                      {percentageMatchData?.matchedFields?.[0]?.expected?.max ??
-                        'N/A'}
-                    </Text>
-
-                    <Image
-                      source={
-                        percentageMatchData?.matchedFields?.[0]?.isMatched
-                          ? icons.check_gradient_icon
-                          : icons.circle_cancel_icon
-                      }
-                      style={style.checkIcon}
-                    />
-                  </View>
-
-                  <View style={style.subTittleUpperContainer}>
-                    <Text style={style.tittleTextStyle}>
-                      {percentageMatchData?.matchedFields?.[1]?.field
-                        ? capitalizeFirstLetter(
-                            percentageMatchData.matchedFields[1].field,
-                          )
-                        : 'N/A'}
-                    </Text>
-
-                    <View style={style.subTittleContainer}>
-                      <Text style={style.subTittleText}>
-                        {percentageMatchData?.matchedFields?.[1]?.expected
-                          ?.min ?? 'N/A'}{' '}
-                        to{' '}
-                        {percentageMatchData?.matchedFields?.[1]?.expected
-                          ?.max ?? 'N/A'}
-                      </Text>
-
-                      <Image
-                        source={
-                          percentageMatchData?.matchedFields?.[1]?.isMatched
-                            ? icons.check_gradient_icon
-                            : icons.circle_cancel_icon
-                        }
-                        style={style.checkIcon}
-                      />
-                    </View>
-                  </View>
-
-                  <View style={style.subTittleUpperContainer}>
-                    <Text style={style.tittleTextStyle}>
-                      {percentageMatchData?.matchedFields?.[2]?.field
-                        ? capitalizeFirstLetter(
-                            percentageMatchData.matchedFields[2].field,
-                          )
-                        : 'N/A'}
-                    </Text>
-
-                    <View style={style.subTittleContainer}>
-                      <Text style={style.subTittleText}>
-                        {percentageMatchData?.matchedFields?.[2]?.expected
-                          ?.min ?? 'N/A'}{' '}
-                        to{' '}
-                        {percentageMatchData?.matchedFields?.[2]?.expected
-                          ?.max ?? 'N/A'}{' '}
-                        Lacs.
-                      </Text>
-
-                      <Image
-                        source={
-                          percentageMatchData?.matchedFields?.[2]?.isMatched
-                            ? icons.check_gradient_icon
-                            : icons.circle_cancel_icon
-                        }
-                        style={style.checkIcon}
-                      />
-                    </View>
-                  </View>
-
-                  <View style={style.subTittleUpperContainer}>
-                    <Text style={style.tittleTextStyle}>
-                      {percentageMatchData?.matchedFields?.[3]?.field
-                        ? capitalizeFirstLetter(
-                            percentageMatchData.matchedFields[3].field,
-                          )
-                        : 'N/A'}
-                    </Text>
-
-                    <View style={style.subTittleContainer}>
-                      <Text style={style.subTittleText}>
-                        {percentageMatchData?.matchedFields?.[3]?.expected
-                          ?.map(item => capitalizeFirstLetter(item))
-                          ?.join(', ') ?? 'N/A'}
-                      </Text>
-
-                      <Image
-                        source={
-                          percentageMatchData?.matchedFields?.[3]?.isMatched
-                            ? icons.check_gradient_icon
-                            : icons.circle_cancel_icon
-                        }
-                        style={style.checkIcon}
-                      />
-                    </View>
-                  </View>
-                </>
-              )}
-
-              {step === 2 && (
-                <>
-                  <Text style={style.tittleTextStyle}>
-                    {percentageMatchData?.matchedFields?.[4]?.field
-                      ? capitalizeFirstLetter(
-                          percentageMatchData.matchedFields[4].field,
-                        )
-                      : 'N/A'}
-                  </Text>
-
-                  <View style={style.subTittleContainer}>
-                    <Text style={style.subTittleText}>
-                      {percentageMatchData?.matchedFields?.[4]?.expected
-                        ?.map(item => capitalizeFirstLetter(item))
-                        ?.join(', ') ?? 'N/A'}
-                    </Text>
-
-                    <Image
-                      source={
-                        percentageMatchData?.matchedFields?.[4]?.isMatched
-                          ? icons.check_gradient_icon
-                          : icons.circle_cancel_icon
-                      }
-                      style={style.checkIcon}
-                    />
-                  </View>
-
-                  <View style={style.subTittleUpperContainer}>
-                    <Text style={style.tittleTextStyle}>
-                      {percentageMatchData?.matchedFields?.[5]?.field
-                        ? capitalizeFirstLetter(
-                            percentageMatchData.matchedFields[5].field,
-                          )
-                        : 'N/A'}
-                    </Text>
-
-                    <View style={style.subTittleContainer}>
-                      <Text style={style.subTittleText}>
-                        {percentageMatchData?.matchedFields?.[5]?.expected
-                          ?.map(item => capitalizeFirstLetter(item))
-                          ?.join(', ') ?? 'N/A'}
-                      </Text>
-
-                      <Image
-                        source={
-                          percentageMatchData?.matchedFields?.[5]?.isMatched
-                            ? icons.check_gradient_icon
-                            : icons.circle_cancel_icon
-                        }
-                        style={style.checkIcon}
-                      />
-                    </View>
-                  </View>
-
-                  <View style={style.subTittleUpperContainer}>
-                    <Text style={style.tittleTextStyle}>
-                      {percentageMatchData?.matchedFields?.[6]?.field
-                        ? capitalizeFirstLetter(
-                            percentageMatchData.matchedFields[6].field,
-                          )
-                        : 'N/A'}
-                    </Text>
-
-                    <View style={style.subTittleContainer}>
-                      <Text style={style.subTittleText}>
-                        {percentageMatchData?.matchedFields?.[6]?.expected
-                          ?.map(capitalizeFirstLetter)
-                          ?.join(', ') ?? 'N/A'}
-                      </Text>
-
-                      <Image
-                        source={
-                          percentageMatchData?.matchedFields?.[6]?.isMatched
-                            ? icons.check_gradient_icon
-                            : icons.circle_cancel_icon
-                        }
-                        style={style.checkIcon}
-                      />
-                    </View>
-                  </View>
-
-                  <View style={style.subTittleUpperContainer}>
-                    <Text style={style.tittleTextStyle}>
-                      {percentageMatchData?.matchedFields?.[7]?.field
-                        ? capitalizeFirstLetter(
-                            percentageMatchData.matchedFields[7].field,
-                          )
-                        : 'N/A'}
-                    </Text>
-
-                    <View style={style.subTittleContainer}>
-                      <Text style={style.subTittleText}>
-                        {percentageMatchData?.matchedFields?.[7]?.expected
-                          ?.map(item => capitalizeFirstLetter(item))
-                          ?.join(', ') ?? 'N/A'}
-                      </Text>
-
-                      <Image
-                        source={
-                          percentageMatchData?.matchedFields?.[7]?.isMatched
-                            ? icons.check_gradient_icon
-                            : icons.circle_cancel_icon
-                        }
-                        style={style.checkIcon}
-                      />
-                    </View>
-                  </View>
-                </>
-              )}
-            </View>
-
-            <View style={style.modalBottomNavigationContainer}>
-              <TouchableOpacity
-                activeOpacity={0.7}
-                onPress={handleBackArrow}
-                disabled={step === 1}
-                style={style.previousBackIconContainer}>
-                <Image
-                  source={icons.rightSideIcon}
-                  style={[
-                    style.previousBackIcon,
-                    {tintColor: step === 1 ? '#E4E4E4' : 'black'},
-                  ]}
+                <Rect
+                  x="0"
+                  y="0"
+                  width="100%"
+                  height="100%"
+                  rx={24}
+                  fill="url(#matchGradient)"
                 />
-              </TouchableOpacity>
+              </Svg>
 
-              <View style={style.bottomPagination}>
-                {[1, 2].map(item => (
-                  <TouchableOpacity
-                    key={item}
-                    onPress={() => setStep(item)}
-                    style={[
-                      style.bottomPaginationStyle,
-                      {backgroundColor: step === item ? '#0F52BA' : '#ECECEC'},
-                    ]}
-                  />
-                ))}
+              {/* =========================================
+                  COMPATIBILITY BADGE
+              ========================================= */}
+              <View
+                style={{
+                  alignSelf: "center",
+                  height: hp(28),
+                  paddingHorizontal: wp(20),
+                  marginTop: hp(20),
+                  borderRadius: hp(20),
+                  backgroundColor: "rgba(255,255,255,0.65)",
+                  borderWidth: hp(1),
+                  borderColor: "#FFB8C6",
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}>
+                <Text
+                  style={{
+                    fontSize: fontSize(12),
+                    fontFamily: fontFamily.poppins700,
+                    color: "#F43F5E",
+                  }}>
+                  ♥
+                </Text>
+
+                <Text
+                  style={{
+                    marginLeft: wp(6),
+                    fontSize: fontSize(11),
+                    fontFamily: fontFamily.poppins700,
+                    color: "#E11D48",
+                  }}>
+                  High Compatibility Score
+                </Text>
               </View>
 
-              <TouchableOpacity
-                onPress={handleNext}
-                disabled={step === 2}
-                style={style.nextIconContainer}>
-                <Image
-                  source={icons.rightSideIcon}
-                  style={[
-                    style.nextIcon,
-                    {tintColor: step === 2 ? '#E4E4E4' : 'black'},
-                  ]}
+              {/* =========================================
+                  PHOTOS + MATCH SCORE
+              ========================================= */}
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  marginTop: hp(15),
+                }}>
+                {/* TWO PROFILE IMAGES */}
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    position: "relative",
+                  }}>
+                  {/* FIRST IMAGE */}
+                  <View
+                    style={{
+                      width: hp(64),
+                      height: hp(64),
+                      borderRadius: hp(29),
+                      borderWidth: hp(3),
+                      borderColor: "#FFFFFF",
+                      overflow: "hidden",
+                      backgroundColor: "#EEEEEE",
+                      zIndex: 2,
+                      elevation: 3,
+                    }}>
+                    {hasValidFirstImage ? (
+                      <Image
+                        source={{ uri: modalFirstUserImage }}
+                        style={{
+                          width: "100%",
+                          height: "100%",
+                        }}
+                        resizeMode="cover"
+                      />
+                    ) : (
+                      <ProfileAvatar
+                        firstName={user?.user?.firstName || user?.user?.name}
+                        lastName={user?.user?.lastName}
+                        textStyle={{
+                          width: "100%",
+                          height: "100%",
+                          borderRadius: hp(29),
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                        profileTexts={{
+                          fontSize: fontSize(20),
+                          color: "#FFFFFF",
+                          marginTop: 0,
+                          fontWeight: "bold",
+                        }}
+                      />
+                    )}
+                  </View>
+
+                  {/* SECOND IMAGE */}
+                  <View
+                    style={{
+                      width: hp(64),
+                      height: hp(64),
+                      borderRadius: hp(29),
+                      borderWidth: hp(3),
+                      borderColor: "#FFFFFF",
+                      overflow: "hidden",
+                      backgroundColor: "#EEEEEE",
+                      marginLeft: wp(-12),
+                      zIndex: 1,
+                      elevation: 2,
+                    }}>
+                    {hasValidSecondImage ? (
+                      <Image
+                        source={{ uri: modalSecondUserImage }}
+                        style={{
+                          width: "100%",
+                          height: "100%",
+                        }}
+                        resizeMode="cover"
+                      />
+                    ) : (
+                      <ProfileAvatar
+                        firstName={
+                          percentageMatchData?.firstName ||
+                          percentageMatchData?.name ||
+                          selectedUser?.friendList?.firstName ||
+                          selectedUser?.friendList?.name ||
+                          selectedUser?.firstName ||
+                          selectedUser?.name
+                        }
+                        lastName={
+                          percentageMatchData?.lastName ||
+                          selectedUser?.friendList?.lastName ||
+                          selectedUser?.lastName
+                        }
+                        textStyle={{
+                          width: "100%",
+                          height: "100%",
+                          borderRadius: hp(29),
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                        profileTexts={{
+                          fontSize: fontSize(20),
+                          color: "#FFFFFF",
+                          marginTop: 0,
+                          fontWeight: "bold",
+                        }}
+                      />
+                    )}
+                  </View>
+                </View>
+
+                {/* DIVIDER */}
+                <View
+                  style={{
+                    width: 1,
+                    height: hp(50),
+                    backgroundColor: "#D6D9E0",
+                    marginHorizontal: wp(10),
+                  }}
                 />
-              </TouchableOpacity>
+
+                {/* MATCH CIRCLE */}
+                <View
+                  style={{
+                    width: hp(64),
+                    height: hp(64),
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}>
+                  <Svg
+                    width={hp(62)}
+                    height={hp(62)}
+                    style={{
+                      position: "absolute",
+                    }}>
+                    <Circle
+                      cx={hp(31)}
+                      cy={hp(31)}
+                      r={hp(28)}
+                      stroke="#E5E7EB"
+                      strokeWidth={hp(5)}
+                      fill="transparent"
+                    />
+
+                    <Circle
+                      cx={hp(31)}
+                      cy={hp(31)}
+                      r={hp(28)}
+                      stroke="#F43F5E"
+                      strokeWidth={hp(5)}
+                      fill="transparent"
+                      strokeLinecap="round"
+                      strokeDasharray={`${2 * Math.PI * hp(28)}`}
+                      strokeDashoffset={
+                        2 *
+                        Math.PI *
+                        hp(28) *
+                        (1 - (Number(modalCompatibility) || 0) / 100)
+                      }
+                      transform={`rotate(-90 ${hp(31)} ${hp(31)})`}
+                    />
+                  </Svg>
+
+                  <Text
+                    style={{
+                      fontSize: fontSize(16),
+                      fontFamily: fontFamily.poppins700,
+                      color: "#111827",
+                      lineHeight: hp(18),
+                    }}>
+                    {modalCompatibility}%
+                  </Text>
+
+                  <Text
+                    style={{
+                      fontSize: fontSize(7),
+                      fontFamily: fontFamily.poppins600,
+                      color: "#F43F5E",
+                      lineHeight: hp(9),
+                    }}>
+                    MATCH
+                  </Text>
+                </View>
+              </View>
+
+              {/* MATCH TITLE */}
+              <Text
+                numberOfLines={1}
+                style={{
+                  textAlign: "center",
+                  marginTop: hp(7),
+                  fontSize: fontSize(18),
+                  fontFamily: fontFamily.poppins700,
+                  color: "#111827",
+                }}>
+                You & {modalPartnerName} Matched
+              </Text>
+
+              {/* VERIFIED */}
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  marginTop: hp(1),
+                }}>
+                {isMatchVerified && (
+                  <View
+                    style={{
+                      width: hp(13),
+                      height: hp(13),
+                      borderRadius: hp(7),
+                      backgroundColor: "#10B981",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      marginRight: wp(5),
+                    }}>
+                    <Text
+                      style={{
+                        color: "#FFFFFF",
+                        fontSize: fontSize(8),
+                        fontFamily: fontFamily.poppins700,
+                      }}>
+                      ✓
+                    </Text>
+                  </View>
+                )}
+
+                <Text
+                  style={{
+                    fontSize: fontSize(10),
+                    fontFamily: fontFamily.poppins400,
+                    color: "#64748B",
+                  }}>
+                  Verified Profile
+                </Text>
+
+                <Text
+                  style={{
+                    marginHorizontal: wp(5),
+                    color: "#94A3B8",
+                    fontSize: fontSize(10),
+                  }}>
+                  •
+                </Text>
+
+                <Text
+                  style={{
+                    fontSize: fontSize(10),
+                    fontFamily: fontFamily.poppins400,
+                    color: "#64748B",
+                  }}>
+                  {matchLookingFor}
+                </Text>
+              </View>
             </View>
-          </View>
-        </View>
-        {/*</TouchableWithoutFeedback>*/}
+
+            {/* =========================================
+                PARTNER PREFERENCE HEADER
+            ========================================= */}
+            <View
+              style={{
+                marginHorizontal: wp(20),
+                marginTop: hp(16),
+                flexDirection: "row",
+                alignItems: "flex-start",
+                justifyContent: "space-between",
+              }}>
+              <View
+                style={{
+                  flex: 1,
+                }}>
+                <Text
+                  style={{
+                    fontSize: fontSize(14),
+                    fontFamily: fontFamily.poppins700,
+                    color: "#111827",
+                  }}>
+                  Partner Preference Match
+                </Text>
+
+                <Text
+                  style={{
+                    fontSize: fontSize(11),
+                    fontFamily: fontFamily.poppins400,
+                    color: "#64748B",
+                  }}>
+                  Based on your mutual profile criteria
+                </Text>
+              </View>
+
+              {/* MATCH COUNT */}
+              <View
+                style={{
+                  minWidth: wp(70),
+                  height: hp(24),
+                  paddingHorizontal: wp(10),
+                  borderRadius: hp(20),
+                  backgroundColor: "#ECFDF5",
+                  borderWidth: hp(1),
+                  borderColor: "#A7F3D0",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}>
+                <Text
+                  style={{
+                    fontSize: fontSize(11),
+                    fontFamily: fontFamily.poppins700,
+                    color: "#047857",
+                  }}>
+                  {matchedCountText}
+                </Text>
+              </View>
+            </View>
+
+            {/* =========================================
+                PREFERENCE CARDS
+            ========================================= */}
+            <View
+              style={{
+                marginHorizontal: wp(20),
+                marginTop: hp(10),
+              }}>
+              {displayPreferences.map((prefItem, index) => (
+                <View
+                  key={prefItem.id || index}
+                  style={{
+                    minHeight: hp(64),
+                    marginBottom: hp(10),
+                    paddingHorizontal: wp(10),
+                    paddingVertical: hp(10),
+                    borderRadius: hp(14),
+                    backgroundColor: "#FFFFFF",
+                    borderWidth: hp(1),
+                    borderColor: "#E5E7EB",
+                    flexDirection: "row",
+                    alignItems: "center",
+                    shadowColor: "#000000",
+                    shadowOffset: {
+                      width: 0,
+                      height: 1,
+                    },
+                    shadowOpacity: 0.04,
+                    shadowRadius: 2,
+                    elevation: 1,
+                  }}>
+                  {/* ICON */}
+                  <View
+                    style={{
+                      width: hp(36),
+                      height: hp(36),
+                      borderRadius: hp(12),
+                      backgroundColor: prefItem.iconBackground,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      marginRight: wp(10),
+                    }}>
+                    <Image
+                      source={prefItem.icon}
+                      style={{
+                        width: hp(16),
+                        height: hp(16),
+                        resizeMode: "contain",
+                      }}
+                    />
+                  </View>
+
+                  {/* DETAILS */}
+                  <View
+                    style={{
+                      flex: 1,
+                      paddingRight: wp(8),
+                    }}>
+                    <Text
+                      style={{
+                        fontSize: fontSize(11),
+                        fontFamily: fontFamily.poppins400,
+                        color: "#94A3B8",
+                      }}>
+                      {prefItem.label}
+                    </Text>
+
+                    <Text
+                      numberOfLines={4}
+                      style={{
+                        fontSize: fontSize(14),
+                        fontFamily: fontFamily.poppins700,
+                        color: "#0F172A",
+                      }}>
+                      {prefItem.value}
+                    </Text>
+                  </View>
+
+                  {/* MATCH BADGE */}
+                  <View
+                    style={{
+                      height: hp(24),
+                      paddingHorizontal: wp(12),
+                      borderRadius: hp(50),
+                      backgroundColor:
+                        prefItem.isMatched === false ? "#FEF2F2" : "#ECFDF5",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      flexDirection: "row",
+                    }}>
+                    <Image
+                      source={
+                        prefItem.isMatched === false
+                          ? icons.circle_cancel_icon
+                          : icons.simple_Check_Icon
+                      }
+                      style={{
+                        width: hp(8),
+                        height: hp(8),
+                        resizeMode: "contain",
+                        ...(prefItem.isMatched === false
+                          ? { tintColor: "#EF4444" }
+                          : {}),
+                      }}
+                    />
+
+                    <Text
+                      style={{
+                        marginLeft: wp(5),
+                        fontSize: fontSize(12),
+                        fontFamily: fontFamily.poppins700,
+                        color:
+                          prefItem.isMatched === false ? "#DC2626" : "#047857",
+                      }}>
+                      {prefItem.isMatched === false ? "No Match" : "Match"}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+
+            {/* =========================================
+                ALGORITHM INFO BOX
+            ========================================= */}
+            <View
+              style={{
+                marginHorizontal: wp(20),
+                marginTop: hp(12),
+                minHeight: hp(58),
+                borderRadius: hp(14),
+                backgroundColor: "#F2F5F8",
+                borderWidth: hp(1),
+                borderColor: "#E2E8F0",
+                flexDirection: "row",
+                alignItems: "center",
+                paddingHorizontal: wp(10),
+                paddingVertical: hp(8),
+              }}>
+              {/* ICON */}
+              <View
+                style={{
+                  width: hp(36),
+                  height: hp(36),
+                  borderRadius: hp(12),
+                  backgroundColor: "#9333EA",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  marginRight: wp(10),
+                }}>
+                <Image
+                  source={icons.starIcon}
+                  style={{
+                    width: hp(16),
+                    height: hp(16),
+                    resizeMode: "contain",
+                    tintColor: "white",
+                  }}
+                />
+              </View>
+
+              {/* TEXT */}
+              <Text
+                style={{
+                  flex: 1,
+                  fontSize: fontSize(10),
+                  lineHeight: hp(14),
+                  fontFamily: fontFamily.poppins400,
+                  color: "#475569",
+                }}>
+                Match algorithms evaluate horoscope, lifestyle,{`\n`}and
+                lifestyle habits alongside partner{`\n`}preferences for lifelong
+                compatibility.
+              </Text>
+            </View>
+          </ScrollView>
+
+          </SafeAreaView>
       </Modal>
     </View>
   );

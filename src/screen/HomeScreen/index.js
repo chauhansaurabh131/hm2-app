@@ -1,5 +1,5 @@
-import React, {useState, useEffect, useRef, useCallback} from 'react';
-import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Text,
   Modal,
@@ -12,16 +12,16 @@ import {
 } from 'react-native';
 import style from './style';
 import LinearGradient from 'react-native-linear-gradient';
-import {gif, icons, images} from '../../assets';
+import { gif, icons, images } from '../../assets';
 
 import HomeTopSheetComponent from '../../components/homeTopSheetComponent';
 
 import SuccessStoryFlatListComponent from '../../components/SuccessStoryFlatListComponent';
-import {fontFamily, fontSize, hp, isIOS, wp} from '../../utils/helpers';
+import { fontFamily, fontSize, hp, isIOS, wp } from '../../utils/helpers';
 import FastImage from 'react-native-fast-image';
 import CommonGradientButton from '../../components/commonGradientButton';
-import {useFocusEffect, useNavigation} from '@react-navigation/native';
-import {useDispatch, useSelector} from 'react-redux';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useDispatch, useSelector } from 'react-redux';
 import {
   getSuccessStories,
   updateDetails,
@@ -29,11 +29,11 @@ import {
 } from '../../actions/homeActions';
 import PremiumMatchesComponent from '../../components/PremiumMatchesComponent';
 
-import {colors} from '../../utils/colors';
+import { colors } from '../../utils/colors';
 import io from 'socket.io-client';
 
 import NewAddStoryScreen from '../newAddStoryScreen';
-import {RequestUserPermission} from '../../service/pushNotification';
+import { RequestUserPermission } from '../../service/pushNotification';
 import NewPremiumMatchesComponent from '../../components/newPremiumMatchesComponent';
 import NewProfileBottomSheet from '../../components/newProfileBottomSheet';
 import RemainingDataUiScreen from '../editRemainingFillUpData/remainingDataUiScreen';
@@ -43,10 +43,10 @@ import ProfileAvatar from '../../components/letterProfileComponent';
 import Abc from '../abc';
 import HomeCardProfileComponent from '../../components/homeCardProfileComponent';
 import HomeRemainingDataComponent from '../../components/homeRemainingDataComponent';
-import {BASE_URL} from '../../utils/constants';
+import { BASE_URL } from '../../utils/constants';
 import LongTermUserDataScreen from '../longTermUserDataScreen';
 
-const HomeScreen = ({route}) => {
+const HomeScreen = ({ route }) => {
   const insets = useSafeAreaInsets();
   const [showMeAllStories, setShowMeAllStories] = useState(false);
   const [showModal, setShowModal] = useState(false);
@@ -66,9 +66,9 @@ const HomeScreen = ({route}) => {
   const dispatch = useDispatch();
   const apiDispatch = useDispatch();
 
-  const {selectedBox} = route.params ?? {};
+  const { selectedBox } = route.params ?? {};
 
-  const {user} = useSelector(state => state.auth);
+  const { user } = useSelector(state => state.auth);
 
   console.log(' === user?.user---= ===> ', user?.user);
 
@@ -84,7 +84,7 @@ const HomeScreen = ({route}) => {
     }
   }, [user?.user?.isVisited]);
 
-  const {storiesData} = useSelector(state => state.home);
+  const { storiesData } = useSelector(state => state.home);
 
   const showCustomAlert = message => {
     setAlertMessage(message);
@@ -164,7 +164,7 @@ const HomeScreen = ({route}) => {
     // Initialize socket connection
     const socketIo = io('https://happymilan.tech', {
       path: '/api/socket.io',
-      query: {token: accessToken},
+      query: { token: accessToken },
       // transports: ['websocket'], // Optional: specify transport
     });
 
@@ -200,7 +200,7 @@ const HomeScreen = ({route}) => {
     dispatch(getSuccessStories());
   }, [dispatch, user, userProfileCompleted]);
 
-  const {userData} = useSelector(state => state.home);
+  const { userData } = useSelector(state => state.home);
 
   // useEffect(() => {
   //   if (userPartnerPreCompleted === false) {
@@ -351,7 +351,7 @@ const HomeScreen = ({route}) => {
   const verificationModalToggle = () => {
     setCompleteModalModalVisible(false);
     // navigation.navigate('GeneralInformationScreen', {selectedBox});
-    navigation.navigate('CreatingProfileScreen', {selectedBox});
+    navigation.navigate('CreatingProfileScreen', { selectedBox });
   };
 
   const openTopSheetModal = () => {
@@ -401,7 +401,7 @@ const HomeScreen = ({route}) => {
         </View>
       )}
 
-      <View style={{marginHorizontal: 17}}>
+      <View style={{ marginHorizontal: 17 }}>
         <View style={style.headerViewContainer}>
           <Image
             source={images.happyMilanColorLogo}
@@ -427,7 +427,7 @@ const HomeScreen = ({route}) => {
             }}>
             <Image
               source={icons.search_gradient_icon}
-              style={{width: hp(16), height: hp(16), resizeMode: 'contain'}}
+              style={{ width: hp(16), height: hp(16), resizeMode: 'contain' }}
             />
           </TouchableOpacity>
 
@@ -438,7 +438,7 @@ const HomeScreen = ({route}) => {
             style={style.headerTopSheetImageContainer}>
             {hasValidImage ? (
               <Image
-                source={userImage ? {uri: userImage} : images.empty_male_Image}
+                source={userImage ? { uri: userImage } : images.empty_male_Image}
                 style={style.headerTopSheetImageStyle}
               />
             ) : (
@@ -446,7 +446,7 @@ const HomeScreen = ({route}) => {
                 firstName={user?.user?.firstName || name}
                 lastName={user?.user?.lastName}
                 textStyle={style.headerTopSheetImageStyle}
-                profileTexts={{fontSize: fontSize(10)}}
+                profileTexts={{ fontSize: fontSize(10) }}
               />
             )}
           </TouchableOpacity>
@@ -454,7 +454,7 @@ const HomeScreen = ({route}) => {
 
         <NewProfileBottomSheet bottomSheetRef={topModalBottomSheetRef} />
 
-        <View style={{marginTop: hp(15), marginBottom: hp(15)}}>
+        <View style={{ marginTop: hp(15), marginBottom: hp(15) }}>
           <NewAddStoryScreen />
         </View>
       </View>
@@ -502,7 +502,7 @@ const HomeScreen = ({route}) => {
               Congratulations
             </Text>
 
-            <View style={{marginTop: 70, alignItems: 'center'}}>
+            <View style={{ marginTop: 70, alignItems: 'center' }}>
               <Text
                 style={{
                   color: colors.black,
@@ -558,8 +558,8 @@ const HomeScreen = ({route}) => {
               }}>
               <LinearGradient
                 colors={['#7045EB', '#4819CB']}
-                start={{x: 0, y: 0}}
-                end={{x: 1, y: 0.5}}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0.5 }}
                 style={{
                   marginTop: hp(50),
                   width: wp(176),
@@ -584,7 +584,7 @@ const HomeScreen = ({route}) => {
       </Modal>
 
       <ScrollView showsVerticalScrollIndicator={false}>
-        <View style={{marginHorizontal: 17}}>
+        <View style={{ marginHorizontal: 17 }}>
           <HomeCardProfileComponent />
         </View>
 
@@ -632,7 +632,7 @@ const HomeScreen = ({route}) => {
         {/*  <Text style={{color: 'black'}}>Demo</Text>*/}
         {/*</TouchableOpacity>*/}
 
-        <View style={{marginTop: hp(38)}}>
+        <View style={{ marginTop: hp(38) }}>
           <LongTermUserDataScreen onShowAlert={showCustomAlert} />
         </View>
 
@@ -664,8 +664,8 @@ const HomeScreen = ({route}) => {
 
         {storiesData?.data?.totalResults > 0 && (
           <>
-            <View style={{marginHorizontal: 17}}>
-              <View style={[style.premiumTextContainer, {marginTop: 0}]}>
+            <View style={{ marginHorizontal: 17 }}>
+              <View style={[style.premiumTextContainer, { marginTop: 0 }]}>
                 <Text style={style.premiumTextStyle}>Success Stories</Text>
               </View>
 
@@ -691,19 +691,19 @@ const HomeScreen = ({route}) => {
 
         <TouchableOpacity
           activeOpacity={0.8}
-          style={{marginHorizontal: 17, marginTop: hp(10)}}
+          style={{ marginHorizontal: 17, marginTop: hp(10) }}
           onPress={() => {
             navigation.navigate('SuccessStoryEditInformationScreen');
           }}>
           <ImageBackground
             source={images.new_add_story_img}
-            style={{height: hp(159), width: '100%'}}
-            imageStyle={{borderRadius: 12}} // ✅ iOS friendly
+            style={{ height: hp(159), width: '100%' }}
+            imageStyle={{ borderRadius: 12 }} // ✅ iOS friendly
             resizeMode="contain"
           />
         </TouchableOpacity>
 
-        <View style={{marginTop: hp(39), marginHorizontal: 17}}>
+        <View style={{ marginTop: hp(39), marginHorizontal: 17 }}>
           <Text
             style={{
               color: colors.pureBlack,
@@ -714,14 +714,14 @@ const HomeScreen = ({route}) => {
           </Text>
           <TouchableOpacity
             activeOpacity={0.8}
-            style={{marginTop: hp(10)}}
+            style={{ marginTop: hp(10) }}
             onPress={() => {
               navigation.navigate('ServiceTabs');
             }}>
             <ImageBackground
               source={images.vendor_Poster_Img}
-              style={{height: hp(159), width: '100%'}}
-              imageStyle={{borderRadius: 12}} // ✅ iOS friendly
+              style={{ height: hp(159), width: '100%' }}
+              imageStyle={{ borderRadius: 12 }} // ✅ iOS friendly
               resizeMode="contain"
             />
           </TouchableOpacity>
@@ -741,7 +741,7 @@ const HomeScreen = ({route}) => {
 
                 <FastImage
                   source={gif.register_modal}
-                  style={{height: 180, width: 180, marginTop: 20}}
+                  style={{ height: 180, width: 180, marginTop: 20 }}
                   resizeMode={'contain'}
                 />
 
@@ -773,7 +773,7 @@ const HomeScreen = ({route}) => {
           </Modal>
         </View>
 
-        <View style={{height: isIOS ? hp(20) : hp(20)}} />
+        <View style={{ height: isIOS ? hp(20) : hp(20) }} />
       </ScrollView>
     </SafeAreaView>
   );

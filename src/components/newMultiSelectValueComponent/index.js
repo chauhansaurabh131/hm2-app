@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
   },
 
   leftText: {
-    fontSize: fontSize(14),
+    fontSize: fontSize(16),
     color: '#8E8E8E',
     fontFamily: 'inter',
     fontWeight: '400',
@@ -163,7 +163,7 @@ const styles = StyleSheet.create({
   },
 
   rightText: {
-    fontSize: fontSize(14),
+    fontSize: fontSize(16),
     color: colors.pureBlack,
     marginRight: 6,
     fontWeight: '800',

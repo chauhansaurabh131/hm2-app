@@ -179,15 +179,28 @@ const PartnerPreferencesScreen = () => {
     const heightRange = getHeightRange(heightRanges);
 
     const getIncomeRange = income => {
-      if (!income || income === 'Select') {
-        return {};
+      const val = Array.isArray(income) ? income[0] : income;
+      if (!val || val === 'Select' || val === 'Add') {
+        return { min: 0, max: 0 };
       }
 
-      // remove "LPA"
-      const clean = income.replace('LPA', '').trim();
+      // remove "LPA", "Lacs", "Lakhs"
+      const clean = val
+        .toString()
+        .replace(/lpa|lacs|lakhs/gi, '')
+        .replace(/to/gi, '-')
+        .trim();
 
-      const [min, max] = clean.split('-').map(v => v.trim());
-      return {min, max};
+      if (clean.includes('-')) {
+        const [min, max] = clean.split('-').map(v => {
+          const num = Number(v.trim());
+          return isNaN(num) ? 0 : num;
+        });
+        return { min: Number(min), max: Number(max) };
+      }
+      const num = Number(clean);
+      const safeNum = isNaN(num) ? 0 : num;
+      return { min: Number(safeNum), max: Number(safeNum) };
     };
 
     const incomeRange = getIncomeRange(annualIncomes);

@@ -12,6 +12,7 @@ import {
   Button,
   ActivityIndicator,
   Clipboard,
+  AsyncStorage,
 } from 'react-native';
 import {colors} from '../../utils/colors';
 import {fontFamily, fontSize, hp, isIOS, wp} from '../../utils/helpers';
@@ -136,6 +137,46 @@ const ChatUserScreen = ({route}) => {
   };
 
   const {user} = useSelector(state => state.auth);
+
+  // Normalize IDs so userList._id and friendList._id are always available
+  const currentMyId =
+    userData?.userList?._id ||
+    userData?.userList?.id ||
+    user?.user?._id ||
+    user?.user?.id ||
+    user?._id ||
+    user?.id;
+
+  const currentFriendId =
+    userData?.friendList?._id ||
+    userData?.friendList?.id ||
+    (Array.isArray(userData?.friendList) &&
+      (userData?.friendList[0]?._id || userData?.friendList[0]?.id)) ||
+    userData?._id ||
+    userData?.id;
+
+  if (userData) {
+    if (!userData.userList) {
+      userData.userList = {};
+    }
+    if (!userData.userList._id && currentMyId) {
+      userData.userList._id = currentMyId;
+    }
+    if (!userData.userList.id && currentMyId) {
+      userData.userList.id = currentMyId;
+    }
+
+    if (!userData.friendList) {
+      userData.friendList = {};
+    }
+    if (!userData.friendList._id && currentFriendId) {
+      userData.friendList._id = currentFriendId;
+    }
+    if (!userData.friendList.id && currentFriendId) {
+      userData.friendList.id = currentFriendId;
+    }
+  }
+
   const userImage = userData?.userList?.profilePic;
 
   const accessToken = user?.tokens?.access?.token;
@@ -143,13 +184,46 @@ const ChatUserScreen = ({route}) => {
   const flatListRef = useRef(null);
   const dispatch = useDispatch();
 
+  const activeRequestId =
+    userData?.friendshipRequestId ||
+    userData?.requestId ||
+    userData?.friendsDetails?._id ||
+    userData?._id;
+
   const getMessageConsent = async () => {
     try {
-      const friendId = userData?.friendList?._id;
-      const accessToken = user?.tokens?.access?.token;
+      const friendId =
+        userData?.friendList?._id ||
+        userData?.friendList?.id ||
+        (Array.isArray(userData?.friendList) &&
+          (userData?.friendList[0]?._id || userData?.friendList[0]?.id)) ||
+        userData?._id ||
+        userData?.id ||
+        currentFriendId;
+      const token = accessToken || user?.tokens?.access?.token;
 
-      if (!friendId || !accessToken) {
-        console.error('Missing friend ID or access token');
+      // 1. Check local consent for this specific active friendship connection
+      if (currentMyId && friendId) {
+        if (activeRequestId) {
+          const consentedRequestId = await AsyncStorage.getItem(
+            `@chat_consent_req_${currentMyId}_${friendId}`,
+          );
+          if (consentedRequestId === activeRequestId) {
+            // Already agreed for this exact friendship connection
+            setHasMessageConsent(true);
+            return;
+          }
+          if (consentedRequestId && consentedRequestId !== activeRequestId) {
+            // Consent was for a PREVIOUS friendship! Unfriended and re-friended!
+            // Must show safety tips again for the new friendship!
+            setHasMessageConsent(false);
+            return;
+          }
+        }
+      }
+
+      if (!friendId || !token) {
+        setHasMessageConsent(false);
         return;
       }
 
@@ -158,7 +232,7 @@ const ChatUserScreen = ({route}) => {
         {
           method: 'GET',
           headers: {
-            Authorization: `Bearer ${accessToken}`,
+            Authorization: `Bearer ${token}`,
             'Content-Type': 'application/json',
           },
         },
@@ -167,7 +241,32 @@ const ChatUserScreen = ({route}) => {
       const result = await response.json();
       if (response.ok) {
         console.log('✅ Message Consent Response:', result);
-        setHasMessageConsent(result.data.length > 0); // true if data is not empty, false otherwise
+        const consents = Array.isArray(result.data) ? result.data : [];
+        let hasConsent = consents.length > 0;
+
+        // If we have an activeRequestId and consent history exists:
+        // Verify if consent was given for THIS active friendship request
+        if (activeRequestId && hasConsent) {
+          const matchingConsent = consents.find(
+            c =>
+              c.requestId === activeRequestId ||
+              c.friendshipRequestId === activeRequestId,
+          );
+          if (
+            consents.some(c => c.requestId || c.friendshipRequestId) &&
+            !matchingConsent
+          ) {
+            hasConsent = false;
+          }
+        }
+
+        setHasMessageConsent(hasConsent);
+        if (hasConsent && currentMyId && friendId && activeRequestId) {
+          await AsyncStorage.setItem(
+            `@chat_consent_req_${currentMyId}_${friendId}`,
+            activeRequestId,
+          );
+        }
       } else {
         console.error('❌ API Error:', result);
         setHasMessageConsent(false);
@@ -180,15 +279,41 @@ const ChatUserScreen = ({route}) => {
 
   useEffect(() => {
     getMessageConsent();
-  }, []);
+  }, [activeRequestId]);
 
   const handleConsentSubmit = async () => {
-    const senderId = userData?.userList?._id;
-    const receiverId = userData?.friendList?._id;
-    const accessToken = user?.tokens?.access?.token;
+    const senderId =
+      userData?.userList?._id || userData?.userList?.id || currentMyId;
+    const receiverId =
+      userData?.friendList?._id ||
+      userData?.friendList?.id ||
+      (Array.isArray(userData?.friendList) &&
+        (userData?.friendList[0]?._id || userData?.friendList[0]?.id)) ||
+      userData?._id ||
+      userData?.id ||
+      currentFriendId;
+    const token = accessToken || user?.tokens?.access?.token;
 
-    if (!senderId || !receiverId || !accessToken) {
-      console.error('Missing required IDs or token');
+    // Immediately save local consent tied to this specific friendship connection
+    if (senderId && receiverId) {
+      try {
+        if (activeRequestId) {
+          await AsyncStorage.setItem(
+            `@chat_consent_req_${senderId}_${receiverId}`,
+            activeRequestId,
+          );
+        }
+        await AsyncStorage.setItem(
+          `@chat_consent_${senderId}_${receiverId}`,
+          'true',
+        );
+      } catch (e) {
+        console.warn('AsyncStorage error:', e);
+      }
+    }
+    setHasMessageConsent(true);
+
+    if (!senderId || !receiverId || !token) {
       return;
     }
 
@@ -198,25 +323,20 @@ const ChatUserScreen = ({route}) => {
         {
           method: 'POST',
           headers: {
-            Authorization: `Bearer ${accessToken}`,
+            Authorization: `Bearer ${token}`,
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
             senderId: senderId,
             receiverId: receiverId,
             primaryConsent: true,
+            requestId: activeRequestId,
           }),
         },
       );
 
       const result = await response.json();
-      if (response.ok) {
-        console.log('✅ Consent submitted:', result);
-        // After successful consent, refetch message consent
-        setHasMessageConsent(true);
-      } else {
-        console.error('❌ Failed to submit consent:', result);
-      }
+      console.log('✅ Consent submitted:', result);
     } catch (error) {
       console.error('❌ API error:', error);
     }
@@ -227,15 +347,15 @@ const ChatUserScreen = ({route}) => {
   };
 
   const handleConfirmBlock = () => {
-    // Logic to block the user
-
-    console.log(
-      ' === handleConfirmBlock ===> ',
-      userData?.userList?._id,
-      userData?.friendList?._id || userData?.friendList[0]?._id,
-    );
-    // const blockUserId = userData?.lastInitiatorUser;
-    // const blockReqId = userData?._id;
+    // Clear consent when blocking/unfriending
+    if (currentMyId && currentFriendId) {
+      AsyncStorage.removeItem(
+        `@chat_consent_req_${currentMyId}_${currentFriendId}`,
+      ).catch(() => {});
+      AsyncStorage.removeItem(
+        `@chat_consent_${currentMyId}_${currentFriendId}`,
+      ).catch(() => {});
+    }
 
     dispatch(
       accepted_Decline_Request(
@@ -1016,12 +1136,17 @@ const ChatUserScreen = ({route}) => {
     return string.charAt(0).toUpperCase() + string.slice(1);
   };
 
-  const hasValidImage =
+  const friendProfilePic =
     userData?.friendList?.profilePic ||
-    (userData?.friendList[0]?.profilePic && userData?.friendList?.profilePic) ||
-    (userData?.friendList[0]?.profilePic !== 'null' &&
-      userData?.friendList?.profilePic) ||
-    userData?.friendList[0]?.profilePic.trim() !== '';
+    (Array.isArray(userData?.friendList) &&
+      userData?.friendList[0]?.profilePic) ||
+    '';
+  const hasValidImage = Boolean(
+    friendProfilePic &&
+      friendProfilePic !== 'null' &&
+      typeof friendProfilePic === 'string' &&
+      friendProfilePic.trim() !== '',
+  );
 
   const toastConfigs = {
     Copied: ({text1}) => (

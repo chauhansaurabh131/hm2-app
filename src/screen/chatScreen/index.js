@@ -322,9 +322,19 @@ const ChatScreen = ({navigation}) => {
 
     const handleItemPress = userData => {
       // console.log(' === handleItemPress_chatScreen ===> ', userData);
+      const activeRequestId =
+        userData?.friendshipRequestId ||
+        userData?.requestId ||
+        userData?.friendsDetails?._id ||
+        userData?._id;
+      const enrichedUserData = {
+        ...userData,
+        requestId: activeRequestId,
+        friendshipRequestId: activeRequestId,
+      };
 
       navigation.navigate('ChatUserScreen', {
-        userData,
+        userData: enrichedUserData,
       });
 
       // navigation.navigate('DemoPractiveCodeScreen', {

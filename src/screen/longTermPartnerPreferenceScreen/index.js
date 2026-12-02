@@ -1,5 +1,5 @@
-import React, {useState} from 'react';
-import {SafeAreaView} from 'react-native-safe-area-context';
+import React, { useState } from 'react';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   ActivityIndicator,
   Image,
@@ -9,20 +9,24 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import {colors} from '../../utils/colors';
-import {fontFamily, fontSize, hp, wp} from '../../utils/helpers';
-import {icons, images} from '../../assets';
-import {useNavigation} from '@react-navigation/native';
+import { colors } from '../../utils/colors';
+import { fontFamily, fontSize, hp, wp } from '../../utils/helpers';
+import { icons, images } from '../../assets';
+import { useNavigation } from '@react-navigation/native';
 import NewSelectValueComponent from '../../components/newSelectValueComponent';
 import NewMultiSelectValueComponent from '../../components/newMultiSelectValueComponent';
 import NewEnterMultipleSelectValueComponent from '../../components/newEnterMultipleSelectValueComponent';
-import {partnerReferences, updateDetails} from '../../actions/homeActions';
-import {useDispatch} from 'react-redux';
-import {changeStack} from '../../actions/authActions';
+import { partnerReferences, updateDetails } from '../../actions/homeActions';
+import { useDispatch } from 'react-redux';
+import { changeStack } from '../../actions/authActions';
 
 const LongTermPartnerPreferenceScreen = () => {
   const [ageRanges, setAgeRanges] = useState(['Select']); // Initial age range
   const [heightRanges, setHeightRanges] = useState(['Select']); // Initial age range
+  const [weightRanges, setWeightRanges] = useState(['Select']);
+  const [preferIncome, setPreferIncome] = useState(['Select']);
+  const [cast, setCast] = useState(['Select']);
+  const [religion, setReligion] = useState(['Select']);
   const [preferStates, setPreferStates] = useState([]);
   const [preferCity, setPreferCity] = useState([]);
   const [preferDiets, setPreferDiets] = useState([]);
@@ -49,6 +53,92 @@ const LongTermPartnerPreferenceScreen = () => {
       hideSubscription.remove();
     };
   }, []);
+
+  const Prefer_Weight_Range = [
+    '40 - 50 kg',
+    '50 - 60 kg',
+    '60 - 70 kg',
+    '70 - 80 kg',
+    '80 - 90 kg',
+    '90 - 100 kg',
+    '100 - 120 kg',
+  ];
+
+  const Prefer_Annual_Income = [
+    '1 - 5 LPA',
+    '6 - 10 LPA',
+    '11 - 15 LPA',
+    '16 - 20 LPA',
+    '21 - 25 LPA',
+    '26 - 30 LPA',
+    '31 - 35 LPA',
+    '36 - 40 LPA',
+    '41 - 50 LPA',
+  ];
+
+  const EnumOfCast = {
+    BRAHMIN: 'brahmin',
+    KSHATRIYA: 'kshatriya',
+    VAISHYA: 'vaishya',
+    PATEL: 'patel',
+    RAJPUT: 'rajput',
+    MARATHA: 'maratha',
+    YADAV: 'yadav',
+    AGARWAL: 'agarwal',
+    JAT: 'jat',
+    GUPTA: 'gupta',
+    KHATRI: 'khatri',
+    KAYASTHA: 'kayastha',
+    BANIA: 'bania',
+    SINDHI: 'sindhi',
+    SUNNI: 'sunni',
+    SHIA: 'shia',
+    SHUDRA: 'shudra',
+    OTHER: 'other',
+  };
+
+  const Prefer_Cast = [
+    'Brahmin',
+    'Kshatriya',
+    'Vaishya',
+    'Patel',
+    'Rajput',
+    'Maratha',
+    'Yadav',
+    'Agarwal',
+    'Jat',
+    'Gupta',
+    'Khatri',
+    'Kayastha',
+    'Bania',
+    'Sindhi',
+    'Sunni',
+    'Shia',
+    'Shudra',
+    'Other',
+  ];
+
+  const EnumOfReligion = {
+    HINDU: 'hindu',
+    MUSLIM: 'muslim',
+    CHRISTIAN: 'christian',
+    SIKH: 'sikh',
+    BUDDHIST: 'buddhist',
+    JAIN: 'jain',
+    ISLAM: 'islam',
+    OTHER: 'other',
+  };
+
+  const Prefer_Religion = [
+    'Hindu',
+    'Muslim',
+    'Christian',
+    'Sikh',
+    'Buddhist',
+    'Jain',
+    'Islam',
+    'Other',
+  ];
 
   const Prefer_State = [
     'Andhra Pradesh',
@@ -144,31 +234,102 @@ const LongTermPartnerPreferenceScreen = () => {
     setLoading(true);
 
     const getAgeRange = range => {
-      if (!range || range === 'Select') {
+      const val = Array.isArray(range) ? range[0] : range;
+      if (!val || val === 'Select') {
         return {};
       }
 
-      const [min, max] = range.split('-').map(v => v.trim());
-      return {min, max};
+      const [min, max] = val.split('-').map(v => v.trim());
+      return { min, max };
     };
     const ageRange = getAgeRange(ageRanges);
 
     const getHeightRange = range => {
-      if (!range || range === 'Select') {
+      const val = Array.isArray(range) ? range[0] : range;
+      if (!val || val === 'Select') {
         return {};
       }
 
       // Remove "ft" and extra spaces
-      const clean = range.replace('ft', '').trim();
+      const clean = val.replace('ft', '').trim();
 
       const [min, max] = clean.split('-').map(v => v.trim());
-      return {min, max};
+      return { min, max };
     };
     const heightRange = getHeightRange(heightRanges);
+
+    const getWeightRange = range => {
+      const val = Array.isArray(range) ? range[0] : range;
+      if (!val || val === 'Select' || val === 'Add') {
+        return { min: 0, max: 0 };
+      }
+
+      // Remove "kg" and extra spaces
+      const clean = val.toString().replace(/kg/i, '').replace(/to/i, '-').trim();
+
+      if (clean.includes('-')) {
+        const [min, max] = clean.split('-').map(v => Number(v.trim()));
+        return { min: isNaN(min) ? 0 : min, max: isNaN(max) ? 0 : max };
+      }
+      if (clean.includes(',')) {
+        const [min, max] = clean.split(',').map(v => Number(v.trim()));
+        return { min: isNaN(min) ? 0 : min, max: isNaN(max) ? 0 : max };
+      }
+      const num = Number(clean);
+      return { min: isNaN(num) ? 0 : num, max: isNaN(num) ? 0 : num };
+    };
+    const weightRange = getWeightRange(weightRanges);
+
+    const getIncomeRange = range => {
+      const val = Array.isArray(range) ? range[0] : range;
+      if (!val || val === 'Select' || val === 'Add') {
+        return { min: 0, max: 0 };
+      }
+
+      // Remove "LPA", "Lacs", "Lakhs" and extra spaces
+      const clean = val
+        .toString()
+        .replace(/lpa|lacs|lakhs/gi, '')
+        .replace(/to/gi, '-')
+        .trim();
+
+      if (clean.includes('-')) {
+        const [min, max] = clean.split('-').map(v => {
+          const num = Number(v.trim());
+          return isNaN(num) ? 0 : num;
+        });
+        return { min: Number(min), max: Number(max) };
+      }
+      const num = Number(clean);
+      const safeNum = isNaN(num) ? 0 : num;
+      return { min: Number(safeNum), max: Number(safeNum) };
+    };
+    const incomeRange = getIncomeRange(preferIncome);
+
+    const getReligionArray = item => {
+      const val = Array.isArray(item) ? item[0] : item;
+      if (!val || val === 'Select' || val === 'Add') {
+        return [];
+      }
+      return [val.toLowerCase()];
+    };
+
+    const getCastArray = item => {
+      const val = Array.isArray(item) ? item[0] : item;
+      if (!val || val === 'Select' || val === 'Add') {
+        return [];
+      }
+      return [val];
+    };
 
     const payload = {
       age: ageRange,
       height: heightRange,
+      weight: weightRange,
+      income: incomeRange,
+      religion: getReligionArray(religion),
+      cast: getCastArray(cast),
+      // caste: getCastArray(cast),
       state: preferStates.map(state =>
         state.toLowerCase().replace(/\s+/g, '-'),
       ),
@@ -224,7 +385,7 @@ const LongTermPartnerPreferenceScreen = () => {
   };
 
   return (
-    <SafeAreaView style={{flex: 1, backgroundColor: colors.white}}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.white }}>
       <View
         style={{
           height: hp(54),
@@ -241,7 +402,7 @@ const LongTermPartnerPreferenceScreen = () => {
           }}>
           <Image
             source={icons.back_arrow_icon}
-            style={{height: hp(16), width: hp(16)}}
+            style={{ height: hp(16), width: hp(16) }}
           />
         </TouchableOpacity>
 
@@ -273,7 +434,7 @@ const LongTermPartnerPreferenceScreen = () => {
           // backgroundColor: 'orange',
           // marginHorizontal: 17,
         }}>
-        <View style={{marginHorizontal: 17}}>
+        <View style={{ marginHorizontal: 17 }}>
           <NewSelectValueComponent
             title="Select Age Range"
             value={ageRanges}
@@ -290,13 +451,14 @@ const LongTermPartnerPreferenceScreen = () => {
             showDivider={false}
           />
 
-          <View style={{marginTop: hp(20)}}>
+          <View style={{ marginTop: hp(20) }}>
             <NewSelectValueComponent
               title="Select Height Range"
               value={heightRanges}
               dropdownData={[
                 '3 - 4 ft',
                 '4 - 5 ft',
+                '5 - 6 ft',
                 '6 - 7 ft',
                 '7 - 8 ft',
                 '9 - 10 ft',
@@ -304,6 +466,54 @@ const LongTermPartnerPreferenceScreen = () => {
               onValueChange={setHeightRanges}
               bottomSheetHeight={hp(310)}
               showDivider={false}
+            />
+          </View>
+
+          <View style={{ marginTop: hp(20) }}>
+            <NewSelectValueComponent
+              title="Select Weight Range"
+              value={weightRanges}
+              dropdownData={Prefer_Weight_Range}
+              onValueChange={setWeightRanges}
+              bottomSheetHeight={hp(380)}
+              showDivider={false}
+              showSearch={false}
+            />
+          </View>
+
+          <View style={{ marginTop: hp(20) }}>
+            <NewSelectValueComponent
+              title="Select Preferred Income"
+              value={preferIncome}
+              dropdownData={Prefer_Annual_Income}
+              onValueChange={setPreferIncome}
+              bottomSheetHeight={hp(480)}
+              showDivider={false}
+              showSearch={false}
+            />
+          </View>
+
+          <View style={{ marginTop: hp(20) }}>
+            <NewSelectValueComponent
+              title="Select Cast"
+              value={cast}
+              dropdownData={Prefer_Cast}
+              onValueChange={val => setCast(val)}
+              bottomSheetHeight={hp(480)}
+              showDivider={false}
+              showSearch={false}
+            />
+          </View>
+
+          <View style={{ marginTop: hp(20) }}>
+            <NewSelectValueComponent
+              title="Select Religion"
+              value={religion}
+              dropdownData={Prefer_Religion}
+              onValueChange={setReligion}
+              bottomSheetHeight={hp(420)}
+              showDivider={false}
+              showSearch={false}
             />
           </View>
         </View>
@@ -317,7 +527,7 @@ const LongTermPartnerPreferenceScreen = () => {
           }}
         />
 
-        <View style={{marginTop: hp(15), marginHorizontal: 17}}>
+        <View style={{ marginTop: hp(15), marginHorizontal: 17 }}>
           <Text
             style={{
               color: '#7148E4',
@@ -327,7 +537,7 @@ const LongTermPartnerPreferenceScreen = () => {
             Select Preferred Location
           </Text>
 
-          <View style={{marginTop: hp(10)}}>
+          <View style={{ marginTop: hp(10) }}>
             <NewMultiSelectValueComponent
               title="State"
               value={preferStates} // 👈 ARRAY
@@ -336,12 +546,12 @@ const LongTermPartnerPreferenceScreen = () => {
               bottomSheetHeight={hp(500)}
               showDivider={false}
               showSearch={true}
-              selectedContainerStyle={{top: -10}}
+              selectedContainerStyle={{ top: -10 }}
               maxSelection={5}
             />
           </View>
 
-          <View style={{marginTop: hp(10)}}>
+          <View style={{ marginTop: hp(10) }}>
             <NewEnterMultipleSelectValueComponent
               title="City"
               value={preferCity}
@@ -349,7 +559,7 @@ const LongTermPartnerPreferenceScreen = () => {
               modalTitle="City"
               EnterModalPlaceholderTittle="Enter City"
               showDivider={false}
-              valuesBelowContainerStyle={{top: -12}}
+              valuesBelowContainerStyle={{ top: -12 }}
             />
           </View>
         </View>
@@ -363,7 +573,7 @@ const LongTermPartnerPreferenceScreen = () => {
           }}
         />
 
-        <View style={{marginTop: hp(20), marginHorizontal: 17}}>
+        <View style={{ marginTop: hp(20), marginHorizontal: 17 }}>
           <NewMultiSelectValueComponent
             title="Prefer Diet"
             value={preferDiets} // 👈 ARRAY
@@ -371,7 +581,7 @@ const LongTermPartnerPreferenceScreen = () => {
             onValueChange={setPreferDiets} // 👈 ARRAY SETTER
             bottomSheetHeight={hp(450)}
             showDivider={false}
-            selectedContainerStyle={{top: -10}}
+            selectedContainerStyle={{ top: -10 }}
             maxSelection={3}
           />
         </View>
@@ -385,7 +595,7 @@ const LongTermPartnerPreferenceScreen = () => {
           }}
         />
 
-        <View style={{marginTop: hp(20), marginHorizontal: 17}}>
+        <View style={{ marginTop: hp(20), marginHorizontal: 17 }}>
           <NewMultiSelectValueComponent
             title="Prefer Hobbies"
             value={hobbies}
@@ -393,7 +603,7 @@ const LongTermPartnerPreferenceScreen = () => {
             onValueChange={setHobbies}
             bottomSheetHeight={hp(520)}
             showDivider={false}
-            selectedContainerStyle={{top: -10}}
+            selectedContainerStyle={{ top: -10 }}
             maxSelection={5}
           />
         </View>
@@ -407,7 +617,7 @@ const LongTermPartnerPreferenceScreen = () => {
           }}
         />
 
-        <View style={{height: hp(100)}} />
+        <View style={{ height: hp(100) }} />
       </ScrollView>
 
       {/* Bottom Button */}
@@ -457,7 +667,7 @@ const LongTermPartnerPreferenceScreen = () => {
                   style={{
                     position: 'absolute',
                     right: wp(20),
-                    transform: [{rotate: '180deg'}],
+                    transform: [{ rotate: '180deg' }],
                     width: hp(16),
                     height: hp(16),
                     resizeMode: 'contain',

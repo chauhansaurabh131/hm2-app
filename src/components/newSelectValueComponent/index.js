@@ -43,6 +43,8 @@ const NewSelectValueComponent = ({
   showDivider = true,
   useGoogleSearch = false, // ✅ optional
   componentMainStyle,
+  onPress,
+  emptyText = 'Select',
 }) => {
   const refRBSheet = useRef(null);
   const [searchText, setSearchText] = useState('');
@@ -82,23 +84,29 @@ const NewSelectValueComponent = ({
         item.toLowerCase().includes(searchText.toLowerCase()),
       );
 
+  const displayValue = value
+    ? useGoogleSearch
+      ? formatGooglePlace(value)
+      : value
+    : emptyText;
+
   return (
     <>
       {/* MAIN ROW */}
       <TouchableOpacity
         style={[styles.row, {componentMainStyle}]}
         activeOpacity={0.7}
-        onPress={() => refRBSheet.current.open()}>
+        onPress={() => {
+          if (onPress) {
+            onPress();
+          } else {
+            refRBSheet.current?.open();
+          }
+        }}>
         <Text style={styles.leftText}>{title}</Text>
 
         <View style={styles.rightContainer}>
-          <Text style={styles.rightText}>
-            {value
-              ? useGoogleSearch
-                ? formatGooglePlace(value)
-                : value
-              : 'Select'}
-          </Text>
+          <Text style={styles.rightText}>{displayValue}</Text>
           <Image source={icons.drooDownLogo} style={styles.arrow} />
         </View>
       </TouchableOpacity>
@@ -170,7 +178,7 @@ const styles = StyleSheet.create({
   },
 
   leftText: {
-    fontSize: fontSize(14),
+    fontSize: fontSize(16),
     color: '#8E8E8E',
     fontFamily: 'inter',
     fontWeight: '400',
@@ -182,7 +190,7 @@ const styles = StyleSheet.create({
   },
 
   rightText: {
-    fontSize: fontSize(14),
+    fontSize: fontSize(16),
     color: colors.pureBlack,
     marginRight: 6,
     fontWeight: '800',

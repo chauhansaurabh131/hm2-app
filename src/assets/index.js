@@ -52,6 +52,8 @@ export const images = {
   cartoon_couple_two: require('./images/cartoonCoupleTwo.png'),
   vendor_Poster_Img: require('./images/vendor_Poster_img.png'),
   vendor_Basic_Banner_Img: require('./images/vendor_Basic_Banner_Img.png'),
+  matches_Compatibility_Img: require('./images/matche_Compatibility_Img.png'),
+  match: require('./images/match.png'),
 };
 
 export const icons = {
@@ -269,6 +271,18 @@ export const icons = {
   vendor_camera_Icon: require('./icons/vendor_camera_Icon.png'),
   vendor_Link_Icon: require('./icons/vendor_Link_Icon.png'),
   dropDown_Icon: require('./icons/dropDown_Icon.png'),
+  matches_Background_Img: require('./icons/matches_Background_Img.png'),
+  matches_warning_Icon: require('./icons/matches_warning_Icon.png'),
+  up_Down_Arrow_Icon: require('./icons/up_Down_Arrow_Icon.png'),
+  match_Calender_Icon: require('./icons/match_Calender_Icon.png'),
+  match_Weight_Icon: require('./icons/match_Weight_Icon.png'),
+  match_Caste_Icon: require('./icons/match_Caste_Icon.png'),
+  match_Location_Icon: require('./icons/match_Location_Icon.png'),
+  match_Preferred_Icon: require('./icons/match_Preferred_Icon.png'),
+  simple_Check_Icon: require('./icons/simple_Check_Icon.png'),
+  matches_Payment_Icon: require('./icons/matches_Payment_Icon.png'),
+  matches_Interests_Icon: require('./icons/matches_Interests_Icon.png'),
+  matches_Diet_Icon: require('./icons/matches_Diet_Icon.png'),
 };
 
 export const gif = {

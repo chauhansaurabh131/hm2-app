@@ -1,5 +1,5 @@
-import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {SafeAreaView} from 'react-native-safe-area-context';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   ActivityIndicator,
   Alert,
@@ -14,19 +14,27 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  ScrollView as RNScrollView,
 } from 'react-native';
+import Svg, {
+  Defs,
+  LinearGradient as SvgLinearGradient,
+  Stop,
+  Rect,
+  Circle,
+} from 'react-native-svg';
 import {
   useFocusEffect,
   useNavigation,
   useRoute,
 } from '@react-navigation/native';
-import {useDispatch, useSelector} from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import UserProfileSlideAllImageComponent from '../../components/userProfileSlideAllImageComponent';
-import {ScrollView} from 'react-native-virtualized-view';
-import {fontFamily, fontSize, hp, wp} from '../../utils/helpers';
-import {colors} from '../../utils/colors';
-import {style} from '../newUserDetailsScreen/style';
-import {icons} from '../../assets';
+import { ScrollView } from 'react-native-virtualized-view';
+import { fontFamily, fontSize, hp, wp } from '../../utils/helpers';
+import { colors } from '../../utils/colors';
+import { style } from '../newUserDetailsScreen/style';
+import { icons } from '../../assets';
 import {
   accepted_Decline_Request,
   non_friend_Blocked,
@@ -35,18 +43,19 @@ import Toast from 'react-native-toast-message';
 
 import ProfileAvatar from '../../components/letterProfileComponent';
 import LinearGradient from 'react-native-linear-gradient';
-import {createShimmerPlaceholder} from 'react-native-shimmer-placeholder';
+import { createShimmerPlaceholder } from 'react-native-shimmer-placeholder';
 import RBSheet from 'react-native-raw-bottom-sheet';
 import CompleteYourProfileModalComponent from '../../components/completeYourProfileModalComponent';
-import {BASE_URL} from '../../utils/constants';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { BASE_URL } from '../../utils/constants';
 
 const ShimmerPlaceholder = createShimmerPlaceholder(LinearGradient);
 
-const {width} = Dimensions.get('window');
+const { width } = Dimensions.get('window');
 
 const UserProfileDetailsScreen = () => {
   const route = useRoute();
-  const {userIds, matchesUserData} = route.params || {}; // 👈 get userId/matchesUserData from params or deep link
+  const { userIds, matchesUserData } = route.params || {}; // 👈 get userId/matchesUserData from params or deep link
   const targetProfileId =
     matchesUserData?.id || userIds || route.params?.userId;
 
@@ -60,7 +69,7 @@ const UserProfileDetailsScreen = () => {
   const navigation = useNavigation();
   const flatListRef = useRef();
 
-  const {user} = useSelector(state => state.auth);
+  const { user } = useSelector(state => state.auth);
   const accessToken = user?.tokens?.access?.token;
   const userId = user?.user?.id;
   const isProfileCompletedForReq = user?.user?.isUserprofileCompletedForReq;
@@ -77,6 +86,7 @@ const UserProfileDetailsScreen = () => {
   const [percentageLoader, setPercentageLoader] = useState(null);
   const [percentageMatchData, setPercentageMatchData] = useState([]);
   const [modalVisible, setModalVisible] = useState(false);
+  const [selectedUser, setSelectedUser] = useState(null);
   const [step, setStep] = useState(1);
   const [activeIndex, setActiveIndex] = useState(0);
 
@@ -187,7 +197,7 @@ const UserProfileDetailsScreen = () => {
   );
 
   const images = [
-    ...(profilePic ? [{url: profilePic}] : []),
+    ...(profilePic ? [{ url: profilePic }] : []),
     ...filteredUserImages,
   ];
 
@@ -306,17 +316,13 @@ const UserProfileDetailsScreen = () => {
   };
 
   const openModal = async item => {
-    // console.log(' === openModal___ ===> ', item?._id, item?.firstName);
-
-    console.log(' === var ===> ', item);
-
     try {
-      // setLoading(true); // Show loading indicator
-      setPercentageLoader(item._id);
+      setSelectedUser(item || userDetails);
+      const targetId = item?._id || userDetails?._id;
+      setPercentageLoader(targetId);
 
-      // Call the API to get match details
       const response = await fetch(
-        `${BASE_URL}/api/v1/user/user/get-match-user/${item?._id}`,
+        `${BASE_URL}/api/v1/user/user/get-match-user/${targetId}`,
         {
           method: 'GET',
           headers: {
@@ -328,15 +334,10 @@ const UserProfileDetailsScreen = () => {
       const matchData = await response.json();
 
       if (response.ok) {
-        console.log('Match data:', matchData);
-        // Here you can process the match data and update your modal content
-        // For example, you might want to store it in state:
-        // setMatchDetails(matchData);
-        setPercentageMatchData(matchData?.data[0]);
-
+        setPercentageMatchData(matchData?.data?.[0] || matchData?.data || null);
         setPercentageLoader(null);
-        setModalVisible(true); // Open the modal after data is fetched
-        setStep(1); // Reset step to 1 when modal opens
+        setModalVisible(true);
+        setStep(1);
       } else {
         console.error('Failed to fetch match data:', matchData);
         Alert.alert('Error', 'Failed to fetch match details');
@@ -345,7 +346,7 @@ const UserProfileDetailsScreen = () => {
       console.error('Error fetching match data:', error);
       Alert.alert('Error', 'Failed to fetch match details');
     } finally {
-      setLoading(false); // Hide loading indicator
+      setLoading(false);
       setPercentageLoader(null);
     }
   };
@@ -389,8 +390,14 @@ const UserProfileDetailsScreen = () => {
   const capitalizeFirstLetter = string => {
     if (!string) {
       return '';
-    } // Handle null or undefined strings
-    return string.charAt(0).toUpperCase() + string.slice(1);
+    }
+    return String(string)
+      .replace(/([a-z])([A-Z])/g, '$1 $2')
+      .replace(/_/g, ' ')
+      .trim()
+      .split(/\s+/)
+      .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+      .join(' ');
   };
 
   const calculateAge = dob => {
@@ -412,8 +419,8 @@ const UserProfileDetailsScreen = () => {
     friendStatus === 'accepted'
       ? icons.new_Sent_Req_Icon // Request already accepted
       : friendStatus === 'requested'
-      ? icons.new_Req_Sent_Icon // Request already sent, allow for rejection
-      : icons.new_Sent_Req_Icon; // No request sent, allow sending a request
+        ? icons.new_Req_Sent_Icon // Request already sent, allow for rejection
+        : icons.new_Sent_Req_Icon; // No request sent, allow sending a request
 
   const ShowToast = () => {
     Toast.show({
@@ -537,7 +544,7 @@ const UserProfileDetailsScreen = () => {
   };
 
   const removeFriendRequest = async () => {
-    const {_id: requestId} = userDetails?.friendsDetails;
+    const { _id: requestId } = userDetails?.friendsDetails;
 
     try {
       const response = await fetch(
@@ -564,7 +571,7 @@ const UserProfileDetailsScreen = () => {
 
       setUserDetails(prevState => ({
         ...prevState,
-        friendsDetails: {...prevState.friendsDetails, status: 'removed'},
+        friendsDetails: { ...prevState.friendsDetails, status: 'removed' },
       }));
     } catch (err) {
       alert('Error removing friend');
@@ -615,9 +622,31 @@ const UserProfileDetailsScreen = () => {
   };
 
   const onSendMessagePress = allData => {
+    const friendTarget = allData || userDetails || {};
+    const friendId = friendTarget?._id || friendTarget?.id || targetProfileId;
+    const myId = user?.user?._id || user?.user?.id || user?._id || user?.id;
+    const activeRequestId =
+      userDetails?.friendsDetails?._id ||
+      allData?.friendsDetails?._id ||
+      friendTarget?.friendsDetails?._id ||
+      friendTarget?.requestId ||
+      friendTarget?._id;
+
     const userData = {
-      friendList: allData,
-      userList: user?.user,
+      ...friendTarget,
+      requestId: activeRequestId,
+      friendshipRequestId: activeRequestId,
+      friendsDetails: userDetails?.friendsDetails || friendTarget?.friendsDetails,
+      friendList: {
+        ...friendTarget,
+        _id: friendId,
+        id: friendId,
+      },
+      userList: {
+        ...(user?.user || {}),
+        _id: myId,
+        id: myId,
+      },
     };
 
     navigation.navigate('ChatUserScreen', {
@@ -628,16 +657,28 @@ const UserProfileDetailsScreen = () => {
   const handleLike = async () => {
     const likedUserId = userDetails?._id; // The user you want to like/unlike
     const currentIsLike = userDetails?.userLikeDetails?.isLike;
-    const currentIsLikeId = userDetails?.userLikeDetails?._id;
+    const likeId = userDetails?.userLikeDetails?._id || userDetails?.userLikeDetails?.id;
 
-    console.log(' === currentIsLikeId ===> ', currentIsLikeId);
+    console.log(' === likeId ===> ', likeId);
 
     if (currentIsLike === true) {
       // If already liked, remove the like
+      if (!likeId) {
+        console.warn('Cannot remove like: missing likeId');
+        ProfileDisLike();
+        setUserDetails(prevState => ({
+          ...prevState,
+          userLikeDetails: {
+            ...prevState?.userLikeDetails,
+            isLike: false,
+          },
+        }));
+        return;
+      }
 
       try {
         const response = await fetch(
-          `${BASE_URL}/api/v1/user/like/update-like/${currentIsLikeId}`,
+          `${BASE_URL}/api/v1/user/like/update-like/${likeId}`,
           {
             method: 'PUT',
             headers: {
@@ -660,7 +701,7 @@ const UserProfileDetailsScreen = () => {
         setUserDetails(prevState => ({
           ...prevState,
           userLikeDetails: {
-            ...prevState.userLikeDetails,
+            ...prevState?.userLikeDetails,
             isLike: false, // Update the isLike to false
           },
         }));
@@ -690,13 +731,22 @@ const UserProfileDetailsScreen = () => {
           throw new Error('Failed to add like');
         }
 
+        const resData = await response.json();
+        const createdLikeId =
+          resData?.data?._id ||
+          resData?.data?.id ||
+          (typeof resData?.data === 'string' ? resData.data : null);
+
         ProfileLike();
 
         // Update user details after adding the like
         setUserDetails(prevState => ({
           ...prevState,
           userLikeDetails: {
-            ...prevState.userLikeDetails,
+            ...prevState?.userLikeDetails,
+            ...(typeof resData?.data === 'object' ? resData.data : {}),
+            _id: createdLikeId || prevState?.userLikeDetails?._id,
+            id: createdLikeId || prevState?.userLikeDetails?.id,
             isLike: true, // Update the isLike to true
           },
         }));
@@ -803,7 +853,7 @@ const UserProfileDetailsScreen = () => {
   };
 
   const toastConfigs = {
-    AddShortlisted: ({text1}) => (
+    AddShortlisted: ({ text1 }) => (
       <View
         style={{
           backgroundColor: '#333333', // Toast background color
@@ -827,7 +877,7 @@ const UserProfileDetailsScreen = () => {
         </Text>
       </View>
     ),
-    RemoveShortlisted: ({text1}) => (
+    RemoveShortlisted: ({ text1 }) => (
       <View
         style={{
           backgroundColor: '#333333', // Toast background color
@@ -851,7 +901,7 @@ const UserProfileDetailsScreen = () => {
         </Text>
       </View>
     ),
-    Copied: ({text1}) => (
+    Copied: ({ text1 }) => (
       <View
         style={{
           backgroundColor: '#333333', // Toast background color
@@ -875,7 +925,7 @@ const UserProfileDetailsScreen = () => {
         </Text>
       </View>
     ),
-    ProfileLike: ({text1}) => (
+    ProfileLike: ({ text1 }) => (
       <View
         style={{
           backgroundColor: '#333333', // Toast background color
@@ -899,32 +949,7 @@ const UserProfileDetailsScreen = () => {
         </Text>
       </View>
     ),
-    ProfileDisLike: ({text1}) => (
-      <View
-        style={{
-          backgroundColor: '#333333', // Toast background color
-          // padding: 10,
-          borderRadius: 100,
-          marginHorizontal: 20,
-          // marginTop: -200,
-          width: wp(300),
-          height: hp(55),
-          justifyContent: 'center',
-        }}>
-        <Text
-          style={{
-            color: 'white', // Toast text color
-            fontSize: fontSize(16),
-            textAlign: 'center',
-            lineHeight: hp(24),
-            fontFamily: fontFamily.poppins400,
-          }}>
-          {text1}
-        </Text>
-      </View>
-    ),
-
-    RequestDeclined: ({text1}) => (
+    ProfileDisLike: ({ text1 }) => (
       <View
         style={{
           backgroundColor: '#333333', // Toast background color
@@ -949,7 +974,7 @@ const UserProfileDetailsScreen = () => {
       </View>
     ),
 
-    RequestSent: ({text1}) => (
+    RequestDeclined: ({ text1 }) => (
       <View
         style={{
           backgroundColor: '#333333', // Toast background color
@@ -973,7 +998,32 @@ const UserProfileDetailsScreen = () => {
         </Text>
       </View>
     ),
-    RequestAccepted: ({text1}) => (
+
+    RequestSent: ({ text1 }) => (
+      <View
+        style={{
+          backgroundColor: '#333333', // Toast background color
+          // padding: 10,
+          borderRadius: 100,
+          marginHorizontal: 20,
+          // marginTop: -200,
+          width: wp(300),
+          height: hp(55),
+          justifyContent: 'center',
+        }}>
+        <Text
+          style={{
+            color: 'white', // Toast text color
+            fontSize: fontSize(16),
+            textAlign: 'center',
+            lineHeight: hp(24),
+            fontFamily: fontFamily.poppins400,
+          }}>
+          {text1}
+        </Text>
+      </View>
+    ),
+    RequestAccepted: ({ text1 }) => (
       <View
         style={{
           backgroundColor: '#333333',
@@ -1158,7 +1208,7 @@ const UserProfileDetailsScreen = () => {
 
   const userAllImageShare = () => {
     const allImages = userDetails?.userProfilePic?.map(image => image.url);
-    navigation.navigate('UserUploadImageFullScreen', {allImages});
+    navigation.navigate('UserUploadImageFullScreen', { allImages });
   };
 
   const handleUnFriendPress = () => {
@@ -1177,9 +1227,31 @@ const UserProfileDetailsScreen = () => {
     // console.log(' === bottomSheetSendMessagePress ===> ', userDatas);
 
     friendBottomSheetRef.current.close();
+    const friendTarget = userDatas || userDetails || {};
+    const friendId = friendTarget?._id || friendTarget?.id || targetProfileId;
+    const myId = user?.user?._id || user?.user?.id || user?._id || user?.id;
+    const activeRequestId =
+      userDetails?.friendsDetails?._id ||
+      userDatas?.friendsDetails?._id ||
+      friendTarget?.friendsDetails?._id ||
+      friendTarget?.requestId ||
+      friendTarget?._id;
+
     const userData = {
-      friendList: userDatas,
-      userList: user?.user,
+      ...friendTarget,
+      requestId: activeRequestId,
+      friendshipRequestId: activeRequestId,
+      friendsDetails: userDetails?.friendsDetails || friendTarget?.friendsDetails,
+      friendList: {
+        ...friendTarget,
+        _id: friendId,
+        id: friendId,
+      },
+      userList: {
+        ...(user?.user || {}),
+        _id: myId,
+        id: myId,
+      },
     };
 
     if (Platform.OS) {
@@ -1418,7 +1490,7 @@ const UserProfileDetailsScreen = () => {
 
   const handleConfirmBlock = () => {
     dispatch(
-      non_friend_Blocked({friend: userDetails?._id, user: userId}, () => {
+      non_friend_Blocked({ friend: userDetails?._id, user: userId }, () => {
         setIsBlockModalVisible(false);
         // Re-fetch user details after blocking
         // fetchUserDetails();
@@ -1429,6 +1501,15 @@ const UserProfileDetailsScreen = () => {
 
   // UN-FRIEND FUNCTION
   const handleConfirmUnFriend = () => {
+    const friendId =
+      userDetails?.friendsDetails?.friend ||
+      userDetails?._id ||
+      targetProfileId;
+    const myId = userId || user?.user?._id || user?.user?.id;
+    if (myId && friendId) {
+      AsyncStorage.removeItem(`@chat_consent_req_${myId}_${friendId}`).catch(() => { });
+      AsyncStorage.removeItem(`@chat_consent_${myId}_${friendId}`).catch(() => { });
+    }
     dispatch(
       accepted_Decline_Request(
         {
@@ -1448,7 +1529,7 @@ const UserProfileDetailsScreen = () => {
   // 🔥 SHIMMER LOADER
   if (loading) {
     return (
-      <View style={{height: hp(550), width: '100%'}}>
+      <View style={{ height: hp(550), width: '100%' }}>
         {/* MAIN IMAGE */}
         <ShimmerPlaceholder
           shimmerColors={['#E0E0E0', '#F5F5F5', '#E0E0E0']}
@@ -1521,22 +1602,22 @@ const UserProfileDetailsScreen = () => {
             padding: wp(20),
           }}>
           <ShimmerPlaceholder
-            style={{width: '60%', height: 20, marginBottom: 10}}
+            style={{ width: '60%', height: 20, marginBottom: 10 }}
           />
           <ShimmerPlaceholder
-            style={{width: '80%', height: 14, marginBottom: 5}}
+            style={{ width: '80%', height: 14, marginBottom: 5 }}
           />
           <ShimmerPlaceholder
-            style={{width: '50%', height: 14, marginBottom: 15}}
+            style={{ width: '50%', height: 14, marginBottom: 15 }}
           />
 
           <View
-            style={{height: 1, backgroundColor: '#eee', marginVertical: 10}}
+            style={{ height: 1, backgroundColor: '#eee', marginVertical: 10 }}
           />
 
-          <View style={{flexDirection: 'row', justifyContent: 'space-between'}}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             {[1, 2, 3].map((_, i) => (
-              <View key={i} style={{alignItems: 'center'}}>
+              <View key={i} style={{ alignItems: 'center' }}>
                 <ShimmerPlaceholder
                   style={{
                     width: 16,
@@ -1546,9 +1627,9 @@ const UserProfileDetailsScreen = () => {
                   }}
                 />
                 <ShimmerPlaceholder
-                  style={{width: 50, height: 12, marginBottom: 4}}
+                  style={{ width: 50, height: 12, marginBottom: 4 }}
                 />
-                <ShimmerPlaceholder style={{width: 30, height: 10}} />
+                <ShimmerPlaceholder style={{ width: 30, height: 10 }} />
               </View>
             ))}
           </View>
@@ -1564,7 +1645,7 @@ const UserProfileDetailsScreen = () => {
       userDetails?.privacySettingCustom?.showPhotoToFriendsOnly === true) &&
     userDetails?.friendsDetails?.status !== 'accepted';
 
-  const {selectedPlan, status} = userDetails?.subscriptionDetails || {};
+  const { selectedPlan, status } = userDetails?.subscriptionDetails || {};
 
   // Determine if the selected plan is 'gold' (for the crown icon)
   const isGoldPlan = selectedPlan === 'gold';
@@ -1583,15 +1664,15 @@ const UserProfileDetailsScreen = () => {
     crownTintColor = 'green'; // Platinum plan -> red tint
   }
 
-  const renderItem = ({item}) => {
+  const renderItem = ({ item }) => {
     if (!item?.url) {
       return null;
     }
 
     return (
-      <View style={{width}}>
+      <View style={{ width }}>
         <Image
-          source={{uri: item.url}}
+          source={{ uri: item.url }}
           style={{
             width,
             height: hp(447),
@@ -1625,8 +1706,345 @@ const UserProfileDetailsScreen = () => {
     );
   };
 
+  const defaultPartnerPreferences = [
+    {
+      id: 1,
+      icon: icons.matches_warning_Icon,
+      iconColor: '#EA580C',
+      iconBackground: '#FFF7ED',
+      label: 'Religion',
+      value: 'Hindu',
+      isMatched: true,
+    },
+    {
+      id: 2,
+      icon: icons.up_Down_Arrow_Icon,
+      iconColor: '#6366F1',
+      iconBackground: '#EEF2FF',
+      label: 'Height Range',
+      value: '4.5 to 5.3 ft',
+      isMatched: true,
+    },
+    {
+      id: 3,
+      icon: icons.match_Calender_Icon,
+      iconColor: '#3B82F6',
+      iconBackground: '#EFF6FF',
+      label: 'Age Preference',
+      value: '27 – 34 Years',
+      isMatched: true,
+    },
+    {
+      id: 4,
+      icon: icons.matches_Payment_Icon,
+      iconColor: '#14B8A6',
+      iconBackground: '#F1EFFF',
+      label: 'Income',
+      value: '10 - 20 Lacs',
+      isMatched: true,
+    },
+    {
+      id: 5,
+      icon: icons.match_Weight_Icon,
+      iconColor: '#14B8A6',
+      iconBackground: '#F0FDFA',
+      label: 'Weight',
+      value: '52 to 68 kg',
+      isMatched: true,
+    },
+    {
+      id: 6,
+      icon: icons.match_Caste_Icon,
+      iconColor: '#FAF5FF',
+      iconBackground: '#FAF5FF',
+      label: 'Caste',
+      value: 'Patel',
+      isMatched: true,
+    },
+    {
+      id: 7,
+      icon: icons.match_Location_Icon,
+      iconColor: '#F43F5E',
+      iconBackground: '#FFF1F2',
+      label: 'Preferred City',
+      value: 'Delhi, Mumbai, New York',
+      isMatched: true,
+    },
+    {
+      id: 8,
+      icon: icons.match_Preferred_Icon,
+      iconColor: '#06B6D4',
+      iconBackground: '#ECFEFF',
+      label: 'Preferred States',
+      value: 'Gujarat, Rajasthan, Goa',
+      isMatched: true,
+    },
+    {
+      id: 9,
+      icon: icons.matches_Interests_Icon,
+      iconColor: '#06B6D4',
+      iconBackground: '#F5FFEC',
+      label: 'Preferred Interests',
+      value: 'Reading, Cricket, Walking',
+      isMatched: true,
+    },
+    {
+      id: 10,
+      icon: icons.matches_Diet_Icon,
+      iconColor: '#06B6D4',
+      iconBackground: '#ECEFFF',
+      label: 'Diet',
+      value: 'Vegetarian, Jain',
+      isMatched: true,
+    },
+  ];
+
+  const getFieldConfig = fieldName => {
+    const name = (fieldName || '').toLowerCase();
+    if (name.includes('relig')) {
+      return {
+        icon: icons.matches_warning_Icon,
+        iconColor: '#EA580C',
+        iconBackground: '#FFF7ED',
+        label: 'Religion',
+      };
+    }
+    if (name.includes('height')) {
+      return {
+        icon: icons.up_Down_Arrow_Icon,
+        iconColor: '#6366F1',
+        iconBackground: '#EEF2FF',
+        label: 'Height Range',
+      };
+    }
+    if (name.includes('age')) {
+      return {
+        icon: icons.match_Calender_Icon,
+        iconColor: '#3B82F6',
+        iconBackground: '#EFF6FF',
+        label: 'Age Preference',
+      };
+    }
+    if (name.includes('income')) {
+      return {
+        icon: icons.matches_Payment_Icon,
+        iconColor: '#14B8A6',
+        iconBackground: '#F1EFFF',
+        label: 'Income',
+      };
+    }
+    if (name.includes('weight')) {
+      return {
+        icon: icons.match_Weight_Icon,
+        iconColor: '#14B8A6',
+        iconBackground: '#F0FDFA',
+        label: 'Weight',
+      };
+    }
+    if (name.includes('cast')) {
+      return {
+        icon: icons.match_Caste_Icon,
+        iconColor: '#FAF5FF',
+        iconBackground: '#FAF5FF',
+        label: 'Caste',
+      };
+    }
+    if (name.includes('city')) {
+      return {
+        icon: icons.match_Location_Icon,
+        iconColor: '#F43F5E',
+        iconBackground: '#FFF1F2',
+        label: 'Preferred City',
+      };
+    }
+    if (name.includes('state')) {
+      return {
+        icon: icons.match_Preferred_Icon,
+        iconColor: '#06B6D4',
+        iconBackground: '#ECFEFF',
+        label: 'Preferred States',
+      };
+    }
+    if (name.includes('interest') || name.includes('hobb')) {
+      return {
+        icon: icons.matches_Interests_Icon,
+        iconColor: '#06B6D4',
+        iconBackground: '#F5FFEC',
+        label: 'Preferred Interests',
+      };
+    }
+    if (name.includes('diet')) {
+      return {
+        icon: icons.matches_Diet_Icon,
+        iconColor: '#06B6D4',
+        iconBackground: '#ECEFFF',
+        label: 'Diet',
+      };
+    }
+    if (name.includes('country')) {
+      return {
+        icon: icons.match_Location_Icon,
+        iconColor: '#F43F5E',
+        iconBackground: '#FFF1F2',
+        label: 'Preferred Country',
+      };
+    }
+    return {
+      icon: icons.matches_warning_Icon,
+      iconColor: '#6366F1',
+      iconBackground: '#EEF2FF',
+      label: capitalizeFirstLetter(fieldName),
+    };
+  };
+
+  const formatExpectedValue = (field, expected) => {
+    if (!expected) return 'N/A';
+    if (typeof expected === 'object' && !Array.isArray(expected)) {
+      if (expected.min !== undefined && expected.max !== undefined) {
+        const fieldLower = (field || '').toLowerCase();
+        if (fieldLower.includes('age')) {
+          return `${expected.min} – ${expected.max} Years`;
+        }
+        if (fieldLower.includes('height')) {
+          return `${expected.min} to ${expected.max} ft`;
+        }
+        if (fieldLower.includes('income')) {
+          return `${expected.min} - ${expected.max} Lacs`;
+        }
+        if (fieldLower.includes('weight')) {
+          return `${expected.min} to ${expected.max} kg`;
+        }
+        return `${expected.min} to ${expected.max}`;
+      }
+      if (expected.min !== undefined) return `${expected.min}+`;
+      if (expected.max !== undefined) return `Up to ${expected.max}`;
+    }
+    if (Array.isArray(expected)) {
+      return expected.map(capitalizeFirstLetter).filter(Boolean).join(', ');
+    }
+    if (typeof expected === 'string') {
+      if (expected.includes(',')) {
+        return expected
+          .split(',')
+          .map(s => capitalizeFirstLetter(s.trim()))
+          .filter(Boolean)
+          .join(', ');
+      }
+      return capitalizeFirstLetter(expected);
+    }
+    return capitalizeFirstLetter(String(expected));
+  };
+
+  const displayPreferences =
+    percentageMatchData?.matchedFields && percentageMatchData.matchedFields.length > 0
+      ? percentageMatchData.matchedFields
+        .filter(item => {
+          const field = (item?.field || '').toLowerCase();
+          return !field.includes('country');
+        })
+        .map((item, idx) => {
+          const config = getFieldConfig(item.field);
+          return {
+            id: idx + 1,
+            icon: config.icon,
+            iconColor: config.iconColor,
+            iconBackground: config.iconBackground,
+            label: config.label,
+            value: formatExpectedValue(item.field, item.expected),
+            isMatched: item.isMatched !== false,
+          };
+        })
+      : defaultPartnerPreferences.filter(
+        item => !(item?.label || '').toLowerCase().includes('country'),
+      );
+
+  const matchedCount = displayPreferences.filter(item => item.isMatched).length;
+  const totalCount = displayPreferences.length;
+  const matchedCountText = `${matchedCount} of ${totalCount} Matched`;
+
+  const modalFirstUserImage =
+    user?.user?.profilePic ||
+    user?.user?.profile_picture ||
+    '';
+
+  const modalSecondUserImage =
+    percentageMatchData?.profilePic ||
+    userDetails?.profilePic ||
+    selectedUser?.user?.profilePic ||
+    selectedUser?.friendList?.profilePic ||
+    selectedUser?.profilePic ||
+    '';
+
+  const hasValidFirstImage = Boolean(
+    modalFirstUserImage &&
+    typeof modalFirstUserImage === 'string' &&
+    modalFirstUserImage.trim() !== '' &&
+    modalFirstUserImage !== 'null' &&
+    modalFirstUserImage.startsWith('http'),
+  );
+
+  const hasValidSecondImage = Boolean(
+    modalSecondUserImage &&
+    typeof modalSecondUserImage === 'string' &&
+    modalSecondUserImage.trim() !== '' &&
+    modalSecondUserImage !== 'null' &&
+    modalSecondUserImage.startsWith('http'),
+  );
+
+  const modalPartnerName = capitalizeFirstLetter(
+    percentageMatchData?.firstName ||
+    percentageMatchData?.name ||
+    userDetails?.firstName ||
+    userDetails?.name ||
+    selectedUser?.user?.firstName ||
+    selectedUser?.user?.name ||
+    selectedUser?.friendList?.firstName ||
+    selectedUser?.friendList?.name ||
+    selectedUser?.firstName ||
+    selectedUser?.name ||
+    'Partner',
+  );
+
+  const modalCompatibility =
+    percentageMatchData?.matchPercentage ??
+    userDetails?.matchPercentage ??
+    selectedUser?.matchPercentage ??
+    85;
+
+  const isMatchVerified =
+    percentageMatchData?.isVerified ??
+    userDetails?.isVerified ??
+    selectedUser?.user?.isVerified ??
+    selectedUser?.friendList?.isVerified ??
+    selectedUser?.isVerified ??
+    true;
+
+  const matchLookingFor =
+    percentageMatchData?.lookingFor ||
+    userDetails?.lookingFor ||
+    selectedUser?.user?.lookingFor ||
+    selectedUser?.friendList?.lookingFor ||
+    selectedUser?.lookingFor ||
+    'Actively looking';
+
+  const isShortlistedInModal = Boolean(
+    userDetails?.userShortListDetails?._id ||
+    userDetails?.userShortListDetails?.id ||
+    selectedUser?.userShortListDetails?.id ||
+    percentageMatchData?.userShortListDetails?.id,
+  );
+
+  const handleShortlistFromModal = () => {
+    handleShortlist();
+  };
+
+  const handleSendRequestModal = () => {
+    sendFriendRequest();
+  };
+
+
   return (
-    <SafeAreaView style={{flex: 1, backgroundColor: '#F8FAFC'}}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: '#F8FAFC' }}>
       <View
         style={{
           flex: 1,
@@ -1641,7 +2059,7 @@ const UserProfileDetailsScreen = () => {
       <ScrollView showsVerticalScrollIndicator={false}>
         {/*<UserProfileSlideAllImageComponent />*/}
 
-        <View style={{height: hp(447)}}>
+        <View style={{ height: hp(447) }}>
           {hasImages ? (
             <FlatList
               ref={flatListRef}
@@ -1669,7 +2087,7 @@ const UserProfileDetailsScreen = () => {
                   justifyContent: 'center',
                   alignItems: 'center',
                 }}
-                profileTexts={{fontSize: fontSize(80)}}
+                profileTexts={{ fontSize: fontSize(80) }}
               />
             </>
           )}
@@ -1697,7 +2115,7 @@ const UserProfileDetailsScreen = () => {
                   width: hp(9),
                   height: hp(12),
                   tintColor: colors.white,
-                  transform: [{rotate: '180deg'}],
+                  transform: [{ rotate: '180deg' }],
                 }}
               />
             </View>
@@ -1779,17 +2197,17 @@ const UserProfileDetailsScreen = () => {
 
             elevation: 10, // 🔥 Android
           }}>
-          <View style={{paddingHorizontal: wp(17), marginTop: hp(19)}}>
+          <View style={{ paddingHorizontal: wp(17), marginTop: hp(19) }}>
             <Text
               style={{
                 color: userDetails?.isUserActive ? '#18C572' : '#C3C3C3',
-                fontSize: fontSize(9),
+                fontSize: fontSize(11),
                 fontFamily: fontFamily.poppins700,
               }}>
               {userDetails?.isUserActive ? 'ONLINE' : 'OFFLINE'}
             </Text>
 
-            <View style={{justifyContent: 'center'}}>
+            <View style={{ justifyContent: 'center' }}>
               <Text
                 style={{
                   color: colors.pureBlack,
@@ -1840,12 +2258,12 @@ const UserProfileDetailsScreen = () => {
               </Text>
             </View>
 
-            <View style={{flexDirection: 'row'}}>
+            <View style={{ flexDirection: 'row' }}>
               <Text
                 style={{
                   color: '#64748B',
-                  fontSize: fontSize(13),
-                  fontFamily: fontFamily.poppins400,
+                  fontSize: fontSize(14),
+                  fontFamily: fontFamily.poppins500,
                 }}>
                 {age ? `${age} yrs` : 'N/A'},{' '}
               </Text>
@@ -1853,8 +2271,8 @@ const UserProfileDetailsScreen = () => {
               <Text
                 style={{
                   color: '#64748B',
-                  fontSize: fontSize(13),
-                  fontFamily: fontFamily.poppins400,
+                  fontSize: fontSize(14),
+                  fontFamily: fontFamily.poppins500,
                 }}>
                 {userDetails?.height}
               </Text>
@@ -1872,14 +2290,14 @@ const UserProfileDetailsScreen = () => {
               <Text
                 style={{
                   color: '#64748B',
-                  fontSize: fontSize(13),
-                  fontFamily: fontFamily.poppins400,
+                  fontSize: fontSize(14),
+                  fontFamily: fontFamily.poppins500,
                 }}>
                 {capitalize(userDetails?.userProfessional?.jobTitle || 'N/A')}
               </Text>
             </View>
 
-            <View style={{flexDirection: 'row'}}>
+            <View style={{ flexDirection: 'row' }}>
               <Text
                 style={{
                   color: '#64748B',
@@ -1892,7 +2310,7 @@ const UserProfileDetailsScreen = () => {
             </View>
 
             {matchesUserData?.userData?.status !== 'blocked' && (
-              <View style={{marginHorizontal: wp(0), marginTop: hp(20)}}>
+              <View style={{ marginHorizontal: wp(0), marginTop: hp(20) }}>
                 <View
                   style={{
                     // flexDirection: 'row',
@@ -1900,7 +2318,7 @@ const UserProfileDetailsScreen = () => {
                     marginBottom: 10,
                   }}>
                   {matchesUserData?.userData?.status !== 'blocked' && (
-                    <View style={{marginHorizontal: wp(0), marginTop: hp(0)}}>
+                    <View style={{ marginHorizontal: wp(0), marginTop: hp(0) }}>
                       <View
                         style={{
                           flexDirection: 'row',
@@ -1909,7 +2327,7 @@ const UserProfileDetailsScreen = () => {
                           // backgroundColor: 'red',
                         }}>
                         {userDetails?.friendsDetails?.status === 'requested' &&
-                        userId === userDetails?.friendsDetails?.friend ? (
+                          userId === userDetails?.friendsDetails?.friend ? (
                           // ✅ Only show Want to accept block
                           <>
                             <View
@@ -1999,31 +2417,31 @@ const UserProfileDetailsScreen = () => {
 
                                 {matchesUserData?.userData?.status !==
                                   'blocked' && (
-                                  <TouchableOpacity
-                                    onPress={handleShortlist}
-                                    activeOpacity={0.5}
-                                    style={{
-                                      width: hp(54),
-                                      height: hp(53),
-                                      borderRadius: hp(50),
-                                      marginLeft: wp(23),
-                                    }}>
-                                    <Image
-                                      source={
-                                        userDetails?.userShortListDetails
-                                          ?._id ||
-                                        userDetails?.userShortListDetails?.id
-                                          ? icons.new_Short_List_Icon
-                                          : icons.new_UnShort_List_Icon
-                                      }
+                                    <TouchableOpacity
+                                      onPress={handleShortlist}
+                                      activeOpacity={0.5}
                                       style={{
                                         width: hp(54),
                                         height: hp(53),
-                                        resizeMode: 'contain',
-                                      }}
-                                    />
-                                  </TouchableOpacity>
-                                )}
+                                        borderRadius: hp(50),
+                                        marginLeft: wp(23),
+                                      }}>
+                                      <Image
+                                        source={
+                                          userDetails?.userShortListDetails
+                                            ?._id ||
+                                            userDetails?.userShortListDetails?.id
+                                            ? icons.new_Short_List_Icon
+                                            : icons.new_UnShort_List_Icon
+                                        }
+                                        style={{
+                                          width: hp(54),
+                                          height: hp(53),
+                                          resizeMode: 'contain',
+                                        }}
+                                      />
+                                    </TouchableOpacity>
+                                  )}
 
                                 {/*<Text style={{color: 'red'}}>sdln</Text>*/}
                               </>
@@ -2036,7 +2454,7 @@ const UserProfileDetailsScreen = () => {
                                   // marginTop: 15,
                                 }}>
                                 {requestStatus === 'declined' ? (
-                                  <View style={{flexDirection: 'row'}}>
+                                  <View style={{ flexDirection: 'row' }}>
                                     {/*<Text*/}
                                     {/*  style={{*/}
                                     {/*    fontSize: fontSize(16),*/}
@@ -2084,7 +2502,7 @@ const UserProfileDetailsScreen = () => {
                                           height: hp(16),
                                           resizeMode: 'contain',
                                           // top: -5,
-                                          transform: [{rotate: '180deg'}],
+                                          transform: [{ rotate: '180deg' }],
                                           tintColor: 'red', // 👈 color change
                                         }}
                                       />
@@ -2109,35 +2527,35 @@ const UserProfileDetailsScreen = () => {
 
                                     {matchesUserData?.userData?.status !==
                                       'blocked' && (
-                                      <TouchableOpacity
-                                        onPress={handleShortlist}
-                                        activeOpacity={0.5}
-                                        style={{
-                                          width: hp(54),
-                                          height: hp(53),
-                                          borderRadius: hp(50),
-                                          marginLeft: wp(23),
-                                        }}>
-                                        <Image
-                                          source={
-                                            userDetails?.userShortListDetails
-                                              ?._id ||
-                                            userDetails?.userShortListDetails
-                                              ?.id
-                                              ? icons.new_Short_List_Icon
-                                              : icons.new_UnShort_List_Icon
-                                          }
+                                        <TouchableOpacity
+                                          onPress={handleShortlist}
+                                          activeOpacity={0.5}
                                           style={{
                                             width: hp(54),
                                             height: hp(53),
-                                            resizeMode: 'contain',
-                                          }}
-                                        />
-                                      </TouchableOpacity>
-                                    )}
+                                            borderRadius: hp(50),
+                                            marginLeft: wp(23),
+                                          }}>
+                                          <Image
+                                            source={
+                                              userDetails?.userShortListDetails
+                                                ?._id ||
+                                                userDetails?.userShortListDetails
+                                                  ?.id
+                                                ? icons.new_Short_List_Icon
+                                                : icons.new_UnShort_List_Icon
+                                            }
+                                            style={{
+                                              width: hp(54),
+                                              height: hp(53),
+                                              resizeMode: 'contain',
+                                            }}
+                                          />
+                                        </TouchableOpacity>
+                                      )}
                                   </View>
                                 ) : requestStatus === 'accepted' ? (
-                                  <View style={{flexDirection: 'row'}}>
+                                  <View style={{ flexDirection: 'row' }}>
                                     {/*<Text*/}
                                     {/*  style={{*/}
                                     {/*    fontSize: fontSize(16),*/}
@@ -2208,32 +2626,32 @@ const UserProfileDetailsScreen = () => {
 
                                     {matchesUserData?.userData?.status !==
                                       'blocked' && (
-                                      <TouchableOpacity
-                                        onPress={handleShortlist}
-                                        activeOpacity={0.5}
-                                        style={{
-                                          width: hp(54),
-                                          height: hp(53),
-                                          borderRadius: hp(50),
-                                          marginLeft: wp(23),
-                                        }}>
-                                        <Image
-                                          source={
-                                            userDetails?.userShortListDetails
-                                              ?._id ||
-                                            userDetails?.userShortListDetails
-                                              ?.id
-                                              ? icons.new_Short_List_Icon
-                                              : icons.new_UnShort_List_Icon
-                                          }
+                                        <TouchableOpacity
+                                          onPress={handleShortlist}
+                                          activeOpacity={0.5}
                                           style={{
                                             width: hp(54),
                                             height: hp(53),
-                                            resizeMode: 'contain',
-                                          }}
-                                        />
-                                      </TouchableOpacity>
-                                    )}
+                                            borderRadius: hp(50),
+                                            marginLeft: wp(23),
+                                          }}>
+                                          <Image
+                                            source={
+                                              userDetails?.userShortListDetails
+                                                ?._id ||
+                                                userDetails?.userShortListDetails
+                                                  ?.id
+                                                ? icons.new_Short_List_Icon
+                                                : icons.new_UnShort_List_Icon
+                                            }
+                                            style={{
+                                              width: hp(54),
+                                              height: hp(53),
+                                              resizeMode: 'contain',
+                                            }}
+                                          />
+                                        </TouchableOpacity>
+                                      )}
                                   </View>
                                 ) : null}
                               </View>
@@ -2257,8 +2675,8 @@ const UserProfileDetailsScreen = () => {
                                   <Text
                                     style={{
                                       color: '#7045EB',
-                                      fontSize: fontSize(14),
-                                      fontFamily: fontFamily.poppins500,
+                                      fontSize: fontSize(16),
+                                      fontFamily: fontFamily.poppins600,
                                     }}>
                                     Send Message
                                   </Text>
@@ -2312,31 +2730,31 @@ const UserProfileDetailsScreen = () => {
 
                                 {matchesUserData?.userData?.status !==
                                   'blocked' && (
-                                  <TouchableOpacity
-                                    onPress={handleShortlist}
-                                    activeOpacity={0.5}
-                                    style={{
-                                      width: hp(54),
-                                      height: hp(53),
-                                      borderRadius: hp(50),
-                                      marginLeft: wp(23),
-                                    }}>
-                                    <Image
-                                      source={
-                                        userDetails?.userShortListDetails
-                                          ?._id ||
-                                        userDetails?.userShortListDetails?.id
-                                          ? icons.new_Short_List_Icon
-                                          : icons.new_UnShort_List_Icon
-                                      }
+                                    <TouchableOpacity
+                                      onPress={handleShortlist}
+                                      activeOpacity={0.5}
                                       style={{
                                         width: hp(54),
                                         height: hp(53),
-                                        resizeMode: 'contain',
-                                      }}
-                                    />
-                                  </TouchableOpacity>
-                                )}
+                                        borderRadius: hp(50),
+                                        marginLeft: wp(23),
+                                      }}>
+                                      <Image
+                                        source={
+                                          userDetails?.userShortListDetails
+                                            ?._id ||
+                                            userDetails?.userShortListDetails?.id
+                                            ? icons.new_Short_List_Icon
+                                            : icons.new_UnShort_List_Icon
+                                        }
+                                        style={{
+                                          width: hp(54),
+                                          height: hp(53),
+                                          resizeMode: 'contain',
+                                        }}
+                                      />
+                                    </TouchableOpacity>
+                                  )}
                               </>
                             )}
                           </>
@@ -2350,7 +2768,7 @@ const UserProfileDetailsScreen = () => {
           </View>
         </View>
 
-        <View style={{paddingHorizontal: wp(17), marginTop: hp(26)}}>
+        <View style={{ paddingHorizontal: wp(17), marginTop: hp(26) }}>
           <TouchableOpacity
             onPress={() => {
               openModal(userDetails);
@@ -2411,7 +2829,7 @@ const UserProfileDetailsScreen = () => {
                     width: hp(12),
                     height: hp(10),
                     resizeMode: 'contain',
-                    transform: [{rotate: '-90deg'}],
+                    transform: [{ rotate: '-90deg' }],
                     tintColor: '#CC88ED',
                   }}
                 />
@@ -2442,7 +2860,7 @@ const UserProfileDetailsScreen = () => {
           </Text>
         </View>
 
-        <View style={{marginTop: hp(20), paddingHorizontal: wp(17)}}>
+        <View style={{ marginTop: hp(20), paddingHorizontal: wp(17) }}>
           {/* 🔥 TAB CONTAINER */}
           <View
             style={{
@@ -2498,7 +2916,7 @@ const UserProfileDetailsScreen = () => {
             </TouchableOpacity>
           </View>
           {/* 🔥 TAB CONTENT */}
-          <View style={{marginTop: hp(16)}}>
+          <View style={{ marginTop: hp(16) }}>
             {selectedTab === 'Profile Info' ? (
               <View>
                 {showPrivateUI ? (
@@ -2574,7 +2992,7 @@ const UserProfileDetailsScreen = () => {
                           marginTop: hp(31),
                           flexDirection: 'row',
                         }}>
-                        <View style={{width: '55%'}}>
+                        <View style={{ width: '55%' }}>
                           <Text
                             style={{
                               color: '#878787',
@@ -2621,7 +3039,7 @@ const UserProfileDetailsScreen = () => {
                           marginTop: hp(26),
                           flexDirection: 'row',
                         }}>
-                        <View style={{width: '55%'}}>
+                        <View style={{ width: '55%' }}>
                           <Text
                             style={{
                               color: '#878787',
@@ -2673,7 +3091,7 @@ const UserProfileDetailsScreen = () => {
                           marginTop: hp(26),
                           flexDirection: 'row',
                         }}>
-                        <View style={{width: '55%'}}>
+                        <View style={{ width: '55%' }}>
                           <Text
                             style={{
                               color: '#878787',
@@ -2724,7 +3142,7 @@ const UserProfileDetailsScreen = () => {
                           marginTop: hp(26),
                           flexDirection: 'row',
                         }}>
-                        <View style={{width: '55%'}}>
+                        <View style={{ width: '55%' }}>
                           <Text
                             style={{
                               color: '#878787',
@@ -2774,7 +3192,7 @@ const UserProfileDetailsScreen = () => {
                           marginTop: hp(26),
                           flexDirection: 'row',
                         }}>
-                        <View style={{width: '55%'}}>
+                        <View style={{ width: '55%' }}>
                           <Text
                             style={{
                               color: '#878787',
@@ -2938,7 +3356,7 @@ const UserProfileDetailsScreen = () => {
                               Phone
                             </Text>
 
-                            <View style={{flexDirection: 'row'}}>
+                            <View style={{ flexDirection: 'row' }}>
                               <Text
                                 style={{
                                   color: colors.pureBlack,
@@ -2978,7 +3396,7 @@ const UserProfileDetailsScreen = () => {
                           </View>
                         </View>
 
-                        <View style={{marginTop: hp(27)}}>
+                        <View style={{ marginTop: hp(27) }}>
                           <Text
                             style={{
                               color: '#878787',
@@ -3035,8 +3453,8 @@ const UserProfileDetailsScreen = () => {
                         </View>
                         <LinearGradient
                           colors={['#7045EB', '#4819CB']}
-                          start={{x: 0, y: 0}}
-                          end={{x: 1, y: 1}}
+                          start={{ x: 0, y: 0 }}
+                          end={{ x: 1, y: 1 }}
                           style={{
                             width: '100%',
                             height: hp(244),
@@ -3165,7 +3583,7 @@ const UserProfileDetailsScreen = () => {
                           </Text>
                         </View>
 
-                        <View style={{marginTop: hp(26)}}>
+                        <View style={{ marginTop: hp(26) }}>
                           <Text
                             style={{
                               color: '#878787',
@@ -3183,9 +3601,9 @@ const UserProfileDetailsScreen = () => {
                             }}>
                             {userDetails?.userEducation?.collage
                               ? userDetails?.userEducation?.collage
-                                  .charAt(0)
-                                  .toUpperCase() +
-                                userDetails?.userEducation?.collage.slice(1)
+                                .charAt(0)
+                                .toUpperCase() +
+                              userDetails?.userEducation?.collage.slice(1)
                               : 'N/A'}
                           </Text>
                         </View>
@@ -3232,7 +3650,7 @@ const UserProfileDetailsScreen = () => {
                           marginTop: hp(31),
                           flexDirection: 'row',
                         }}>
-                        <View style={{width: '55%'}}>
+                        <View style={{ width: '55%' }}>
                           <Text
                             style={{
                               color: '#878787',
@@ -3250,8 +3668,8 @@ const UserProfileDetailsScreen = () => {
                             }}>
                             {userDetails?.userProfessional?.jobTitle
                               ? capitalize(
-                                  userDetails?.userProfessional?.jobTitle,
-                                )
+                                userDetails?.userProfessional?.jobTitle,
+                              )
                               : 'N/A'}
                           </Text>
                         </View>
@@ -3274,8 +3692,8 @@ const UserProfileDetailsScreen = () => {
                             }}>
                             {userDetails?.userProfessional?.jobType
                               ? capitalize(
-                                  userDetails?.userProfessional?.jobType,
-                                )
+                                userDetails?.userProfessional?.jobType,
+                              )
                               : 'N/A'}
                           </Text>
                         </View>
@@ -3286,7 +3704,7 @@ const UserProfileDetailsScreen = () => {
                           marginTop: hp(27),
                           flexDirection: 'row',
                         }}>
-                        <View style={{width: '55%'}}>
+                        <View style={{ width: '55%' }}>
                           <Text
                             style={{
                               color: '#878787',
@@ -3304,8 +3722,8 @@ const UserProfileDetailsScreen = () => {
                             }}>
                             {userDetails?.userProfessional?.companyName
                               ? capitalize(
-                                  userDetails?.userProfessional?.companyName,
-                                )
+                                userDetails?.userProfessional?.companyName,
+                              )
                               : 'N/A'}
                           </Text>
                         </View>
@@ -3601,12 +4019,12 @@ const UserProfileDetailsScreen = () => {
                       }}>
                       {userDetails?.userPartnerDetails?.state?.length > 0
                         ? userDetails?.userPartnerDetails?.state
-                            .map(item =>
-                              item
-                                .replace(/-/g, ' ')
-                                .replace(/\b\w/g, char => char.toUpperCase()),
-                            )
-                            .join(', ')
+                          .map(item =>
+                            item
+                              .replace(/-/g, ' ')
+                              .replace(/\b\w/g, char => char.toUpperCase()),
+                          )
+                          .join(', ')
                         : 'N/A'}
                     </Text>
 
@@ -3629,12 +4047,12 @@ const UserProfileDetailsScreen = () => {
                       }}>
                       {userDetails?.userPartnerDetails?.city?.length > 0
                         ? userDetails?.userPartnerDetails?.city
-                            .map(item =>
-                              item
-                                .replace(/-/g, ' ')
-                                .replace(/\b\w/g, char => char.toUpperCase()),
-                            )
-                            .join(', ')
+                          .map(item =>
+                            item
+                              .replace(/-/g, ' ')
+                              .replace(/\b\w/g, char => char.toUpperCase()),
+                          )
+                          .join(', ')
                         : 'N/A'}
                     </Text>
 
@@ -3657,18 +4075,18 @@ const UserProfileDetailsScreen = () => {
                       }}>
                       {userDetails?.userPartnerDetails?.diet?.length > 0
                         ? userDetails?.userPartnerDetails?.diet
-                            .map(
-                              item =>
-                                item
-                                  .split('_') // ["occasionally", "non", "vegetarian"]
-                                  .map(
-                                    word =>
-                                      word.charAt(0).toUpperCase() +
-                                      word.slice(1),
-                                  )
-                                  .join('-'), // join with dash
-                            )
-                            .join(', ')
+                          .map(
+                            item =>
+                              item
+                                .split('_') // ["occasionally", "non", "vegetarian"]
+                                .map(
+                                  word =>
+                                    word.charAt(0).toUpperCase() +
+                                    word.slice(1),
+                                )
+                                .join('-'), // join with dash
+                          )
+                          .join(', ')
                         : 'N/A'}
                     </Text>
 
@@ -3730,7 +4148,7 @@ const UserProfileDetailsScreen = () => {
           </View>
         </View>
 
-        <View style={{height: hp(50)}} />
+        <View style={{ height: hp(50) }} />
       </ScrollView>
 
       {/*SEND REQUESTED MOBILE NUMBER VIEW MODAL*/}
@@ -3766,7 +4184,7 @@ const UserProfileDetailsScreen = () => {
               }}>
               <Image
                 source={icons.x_cancel_icon}
-                style={{width: hp(15), height: hp(15), resizeMode: 'contain'}}
+                style={{ width: hp(15), height: hp(15), resizeMode: 'contain' }}
               />
             </TouchableOpacity>
             <Text
@@ -3791,8 +4209,8 @@ const UserProfileDetailsScreen = () => {
                 onPress={handleRequestMobileNumber}>
                 <LinearGradient
                   colors={['#0D4EB3', '#9413D0']}
-                  start={{x: 0, y: 0}}
-                  end={{x: 1, y: 1}}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
                   style={{
                     width: wp(270),
                     height: hp(50),
@@ -3858,7 +4276,7 @@ const UserProfileDetailsScreen = () => {
               }}>
               <Image
                 source={icons.x_cancel_icon}
-                style={{width: hp(15), height: hp(15), resizeMode: 'contain'}}
+                style={{ width: hp(15), height: hp(15), resizeMode: 'contain' }}
               />
             </TouchableOpacity>
             <Text
@@ -3887,8 +4305,8 @@ const UserProfileDetailsScreen = () => {
                 }}>
                 <LinearGradient
                   colors={['#0D4EB3', '#9413D0']}
-                  start={{x: 0, y: 0}}
-                  end={{x: 1, y: 1}}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
                   style={{
                     width: wp(270),
                     height: hp(50),
@@ -3916,349 +4334,882 @@ const UserProfileDetailsScreen = () => {
       </Modal>
 
       <Modal
-        animationType="none"
-        transparent={true}
         visible={modalVisible}
+        transparent={false}
+        animationType="fade"
         onRequestClose={closeModal}>
-        {/*<TouchableWithoutFeedback onPress={closeModal}>*/}
-
-        <View style={style.modalContainer}>
-          <View style={style.modalBodyStyle}>
-            <View style={style.modalTittleContainer}>
-              <Text style={style.tittleTextModal}>
-                Your Match :
-                <Text style={style.tittleTextNum}>
-                  {' '}
-                  {percentageMatchData?.matchPercentage}%
-                </Text>
-              </Text>
-
-              <TouchableOpacity
-                style={style.cancelIconContainer}
-                onPress={closeModal}>
-                <Image source={icons.x_cancel_icon} style={style.cancelIcon} />
-              </TouchableOpacity>
-            </View>
-
-            <View style={style.matchImageContainer}>
-              {/*<Image*/}
-              {/*  source={{uri: user?.user?.profilePic}}*/}
-              {/*  style={style.firstImageStyle}*/}
-              {/*/>*/}
-
-              {user?.user?.profilePic ? (
-                <Image
-                  source={{uri: user?.user?.profilePic}}
-                  style={style.firstImageStyle}
-                />
-              ) : (
-                <ProfileAvatar
-                  firstName={user?.user?.firstName || user?.user?.name}
-                  lastName={user?.user?.lastName}
-                  textStyle={style.firstImageStyle}
-                  profileTexts={{fontSize: fontSize(20)}}
-                />
-              )}
-
-              <Image
-                source={{uri: percentageMatchData?.profilePic}}
-                style={style.secondImageStyle}
+        <SafeAreaView
+          style={{
+            flex: 1,
+            backgroundColor: "#FFFFFF",
+          }}>
+          {/* =========================================
+              HEADER
+          ========================================= */}
+          <View
+            style={{
+              height: hp(52),
+              paddingHorizontal: wp(20),
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}>
+            {/* LOGO + TITLE */}
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+              }}>
+              <View
+                style={{
+                  width: hp(8),
+                  height: hp(8),
+                  borderRadius: hp(10),
+                  backgroundColor: "#7045EB",
+                }}
               />
-            </View>
 
-            <View style={style.matchNameContainer}>
-              <Image source={icons.couple_icon} style={style.coupleIcon} />
-
-              <Text style={style.matchName}>
-                You &{' '}
-                {capitalizeFirstLetter(
-                  percentageMatchData?.firstName || percentageMatchData?.name,
-                )}{' '}
-                Matched
+              <Text
+                style={{
+                  marginLeft: wp(8),
+                  fontSize: fontSize(12),
+                  fontFamily: fontFamily.poppins700,
+                  color: "#7045EB",
+                }}>
+                HAPMEET MATRIMONY
               </Text>
             </View>
 
-            <View style={style.underLineStyle} />
+            {/* CLOSE BUTTON */}
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={closeModal}
+              style={{
+                width: hp(32),
+                height: hp(32),
+                borderRadius: hp(20),
+                backgroundColor: "#E2E8F0CC",
+                alignItems: "center",
+                justifyContent: "center",
+              }}>
+              <Image
+                source={icons.date_cancel_icon}
+                style={{
+                  width: hp(10),
+                  height: hp(10),
+                  resizeMode: "contain",
+                  tintColor: "#475569",
+                }}
+              />
+            </TouchableOpacity>
+          </View>
 
-            <Text style={style.modalBodyDescription}>
-              Based on Your Partner Preference
-            </Text>
+          {/* =========================================
+              SCROLLABLE CONTENT
+          ========================================= */}
+          <RNScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{
+              paddingBottom: hp(100),
+            }}>
+            {/* =========================================
+                MATCH CARD
+            ========================================= */}
+            <View
+              style={{
+                height: hp(200),
+                marginHorizontal: wp(20),
+                marginTop: hp(8),
+                borderRadius: hp(24),
+                overflow: "hidden",
+                position: "relative",
+                borderWidth: 1,
+                borderColor: "#FFE4E6",
+              }}>
+              {/* GRADIENT BACKGROUND */}
+              <Svg
+                width="100%"
+                height="100%"
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                }}>
+                <Defs>
+                  <SvgLinearGradient
+                    id="matchGradient"
+                    x1="0%"
+                    y1="100%"
+                    x2="100%"
+                    y2="0%">
+                    <Stop offset="0%" stopColor="#DDD6FE" stopOpacity="1" />
+                    <Stop offset="50%" stopColor="#FFFFFF" stopOpacity="1" />
+                    <Stop offset="100%" stopColor="#FECDD3" stopOpacity="1" />
+                  </SvgLinearGradient>
+                </Defs>
 
-            <View style={style.modalBodyContainer}>
-              {step === 1 && (
-                <>
-                  <Text style={style.tittleTextStyle}>
-                    {percentageMatchData?.matchedFields?.[0]?.field
-                      ? capitalizeFirstLetter(
-                          percentageMatchData.matchedFields[0].field,
-                        )
-                      : 'N/A'}
-                  </Text>
-
-                  <View style={style.subTittleContainer}>
-                    <Text style={style.subTittleText}>
-                      {percentageMatchData?.matchedFields?.[0]?.expected?.min ??
-                        'N/A'}{' '}
-                      to{' '}
-                      {percentageMatchData?.matchedFields?.[0]?.expected?.max ??
-                        'N/A'}
-                    </Text>
-
-                    <Image
-                      source={
-                        percentageMatchData?.matchedFields?.[0]?.isMatched
-                          ? icons.check_gradient_icon
-                          : icons.circle_cancel_icon
-                      }
-                      style={style.checkIcon}
-                    />
-                  </View>
-
-                  <View style={style.subTittleUpperContainer}>
-                    <Text style={style.tittleTextStyle}>
-                      {percentageMatchData?.matchedFields?.[1]?.field
-                        ? capitalizeFirstLetter(
-                            percentageMatchData.matchedFields[1].field,
-                          )
-                        : 'N/A'}
-                    </Text>
-
-                    <View style={style.subTittleContainer}>
-                      <Text style={style.subTittleText}>
-                        {percentageMatchData?.matchedFields?.[1]?.expected
-                          ?.min ?? 'N/A'}{' '}
-                        to{' '}
-                        {percentageMatchData?.matchedFields?.[1]?.expected
-                          ?.max ?? 'N/A'}
-                      </Text>
-
-                      <Image
-                        source={
-                          percentageMatchData?.matchedFields?.[1]?.isMatched
-                            ? icons.check_gradient_icon
-                            : icons.circle_cancel_icon
-                        }
-                        style={style.checkIcon}
-                      />
-                    </View>
-                  </View>
-
-                  <View style={style.subTittleUpperContainer}>
-                    <Text style={style.tittleTextStyle}>
-                      {percentageMatchData?.matchedFields?.[2]?.field
-                        ? capitalizeFirstLetter(
-                            percentageMatchData.matchedFields[2].field,
-                          )
-                        : 'N/A'}
-                    </Text>
-
-                    <View style={style.subTittleContainer}>
-                      <Text style={style.subTittleText}>
-                        {percentageMatchData?.matchedFields?.[2]?.expected
-                          ?.min ?? 'N/A'}{' '}
-                        to{' '}
-                        {percentageMatchData?.matchedFields?.[2]?.expected
-                          ?.max ?? 'N/A'}{' '}
-                        Lacs.
-                      </Text>
-
-                      <Image
-                        source={
-                          percentageMatchData?.matchedFields?.[2]?.isMatched
-                            ? icons.check_gradient_icon
-                            : icons.circle_cancel_icon
-                        }
-                        style={style.checkIcon}
-                      />
-                    </View>
-                  </View>
-
-                  <View style={style.subTittleUpperContainer}>
-                    <Text style={style.tittleTextStyle}>
-                      {percentageMatchData?.matchedFields?.[3]?.field
-                        ? capitalizeFirstLetter(
-                            percentageMatchData.matchedFields[3].field,
-                          )
-                        : 'N/A'}
-                    </Text>
-
-                    <View style={style.subTittleContainer}>
-                      <Text style={style.subTittleText}>
-                        {percentageMatchData?.matchedFields?.[3]?.expected
-                          ?.map(item => capitalizeFirstLetter(item))
-                          ?.join(', ') ?? 'N/A'}
-                      </Text>
-
-                      <Image
-                        source={
-                          percentageMatchData?.matchedFields?.[3]?.isMatched
-                            ? icons.check_gradient_icon
-                            : icons.circle_cancel_icon
-                        }
-                        style={style.checkIcon}
-                      />
-                    </View>
-                  </View>
-                </>
-              )}
-
-              {step === 2 && (
-                <>
-                  <Text style={style.tittleTextStyle}>
-                    {percentageMatchData?.matchedFields?.[4]?.field
-                      ? capitalizeFirstLetter(
-                          percentageMatchData.matchedFields[4].field,
-                        )
-                      : 'N/A'}
-                  </Text>
-
-                  <View style={style.subTittleContainer}>
-                    <Text style={style.subTittleText}>
-                      {percentageMatchData?.matchedFields?.[4]?.expected
-                        ?.map(item => capitalizeFirstLetter(item))
-                        ?.join(', ') ?? 'N/A'}
-                    </Text>
-
-                    <Image
-                      source={
-                        percentageMatchData?.matchedFields?.[4]?.isMatched
-                          ? icons.check_gradient_icon
-                          : icons.circle_cancel_icon
-                      }
-                      style={style.checkIcon}
-                    />
-                  </View>
-
-                  <View style={style.subTittleUpperContainer}>
-                    <Text style={style.tittleTextStyle}>
-                      {percentageMatchData?.matchedFields?.[5]?.field
-                        ? capitalizeFirstLetter(
-                            percentageMatchData.matchedFields[5].field,
-                          )
-                        : 'N/A'}
-                    </Text>
-
-                    <View style={style.subTittleContainer}>
-                      <Text style={style.subTittleText}>
-                        {percentageMatchData?.matchedFields?.[5]?.expected
-                          ?.map(item => capitalizeFirstLetter(item))
-                          ?.join(', ') ?? 'N/A'}
-                      </Text>
-
-                      <Image
-                        source={
-                          percentageMatchData?.matchedFields?.[5]?.isMatched
-                            ? icons.check_gradient_icon
-                            : icons.circle_cancel_icon
-                        }
-                        style={style.checkIcon}
-                      />
-                    </View>
-                  </View>
-
-                  <View style={style.subTittleUpperContainer}>
-                    <Text style={style.tittleTextStyle}>
-                      {percentageMatchData?.matchedFields?.[6]?.field
-                        ? capitalizeFirstLetter(
-                            percentageMatchData.matchedFields[6].field,
-                          )
-                        : 'N/A'}
-                    </Text>
-
-                    <View style={style.subTittleContainer}>
-                      <Text style={style.subTittleText}>
-                        {percentageMatchData?.matchedFields?.[6]?.expected
-                          ?.map(capitalizeFirstLetter)
-                          ?.join(', ') ?? 'N/A'}
-                      </Text>
-
-                      <Image
-                        source={
-                          percentageMatchData?.matchedFields?.[6]?.isMatched
-                            ? icons.check_gradient_icon
-                            : icons.circle_cancel_icon
-                        }
-                        style={style.checkIcon}
-                      />
-                    </View>
-                  </View>
-
-                  <View style={style.subTittleUpperContainer}>
-                    <Text style={style.tittleTextStyle}>
-                      {percentageMatchData?.matchedFields?.[7]?.field
-                        ? capitalizeFirstLetter(
-                            percentageMatchData.matchedFields[7].field,
-                          )
-                        : 'N/A'}
-                    </Text>
-
-                    <View style={style.subTittleContainer}>
-                      <Text style={style.subTittleText}>
-                        {percentageMatchData?.matchedFields?.[7]?.expected
-                          ?.map(item => capitalizeFirstLetter(item))
-                          ?.join(', ') ?? 'N/A'}
-                      </Text>
-
-                      <Image
-                        source={
-                          percentageMatchData?.matchedFields?.[7]?.isMatched
-                            ? icons.check_gradient_icon
-                            : icons.circle_cancel_icon
-                        }
-                        style={style.checkIcon}
-                      />
-                    </View>
-                  </View>
-                </>
-              )}
-            </View>
-
-            <View style={style.modalBottomNavigationContainer}>
-              <TouchableOpacity
-                activeOpacity={0.7}
-                onPress={handleBackArrow}
-                disabled={step === 1}
-                style={style.previousBackIconContainer}>
-                <Image
-                  source={icons.rightSideIcon}
-                  style={[
-                    style.previousBackIcon,
-                    {tintColor: step === 1 ? '#E4E4E4' : 'black'},
-                  ]}
+                <Rect
+                  x="0"
+                  y="0"
+                  width="100%"
+                  height="100%"
+                  rx={24}
+                  fill="url(#matchGradient)"
                 />
-              </TouchableOpacity>
+              </Svg>
 
-              <View style={style.bottomPagination}>
-                {[1, 2].map(item => (
-                  <TouchableOpacity
-                    key={item}
-                    onPress={() => setStep(item)}
-                    style={[
-                      style.bottomPaginationStyle,
-                      {
-                        backgroundColor: step === item ? '#0F52BA' : '#ECECEC',
-                      },
-                    ]}
-                  />
-                ))}
+              {/* =========================================
+                  COMPATIBILITY BADGE
+              ========================================= */}
+              <View
+                style={{
+                  alignSelf: "center",
+                  height: hp(28),
+                  paddingHorizontal: wp(20),
+                  marginTop: hp(20),
+                  borderRadius: hp(20),
+                  backgroundColor: "rgba(255,255,255,0.65)",
+                  borderWidth: hp(1),
+                  borderColor: "#FFB8C6",
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}>
+                <Text
+                  style={{
+                    fontSize: fontSize(12),
+                    fontFamily: fontFamily.poppins700,
+                    color: "#F43F5E",
+                  }}>
+                  ♥
+                </Text>
+
+                <Text
+                  style={{
+                    marginLeft: wp(6),
+                    fontSize: fontSize(11),
+                    fontFamily: fontFamily.poppins700,
+                    color: "#E11D48",
+                  }}>
+                  High Compatibility Score
+                </Text>
               </View>
 
-              <TouchableOpacity
-                onPress={handleNext}
-                disabled={step === 2}
-                style={style.nextIconContainer}>
+              {/* =========================================
+                  PHOTOS + MATCH SCORE
+              ========================================= */}
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  marginTop: hp(15),
+                }}>
+                {/* TWO PROFILE IMAGES */}
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    position: "relative",
+                  }}>
+                  {/* FIRST IMAGE */}
+                  <View
+                    style={{
+                      width: hp(64),
+                      height: hp(64),
+                      borderRadius: hp(29),
+                      borderWidth: hp(3),
+                      borderColor: "#FFFFFF",
+                      overflow: "hidden",
+                      backgroundColor: "#EEEEEE",
+                      zIndex: 2,
+                      elevation: 3,
+                    }}>
+                    {hasValidFirstImage ? (
+                      <Image
+                        source={{ uri: modalFirstUserImage }}
+                        style={{
+                          width: "100%",
+                          height: "100%",
+                        }}
+                        resizeMode="cover"
+                      />
+                    ) : (
+                      <ProfileAvatar
+                        firstName={user?.user?.firstName || user?.user?.name}
+                        lastName={user?.user?.lastName}
+                        textStyle={{
+                          width: "100%",
+                          height: "100%",
+                          borderRadius: hp(29),
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                        profileTexts={{
+                          fontSize: fontSize(20),
+                          color: "#FFFFFF",
+                          marginTop: 0,
+                          fontWeight: "bold",
+                        }}
+                      />
+                    )}
+                  </View>
+
+                  {/* SECOND IMAGE */}
+                  <View
+                    style={{
+                      width: hp(64),
+                      height: hp(64),
+                      borderRadius: hp(29),
+                      borderWidth: hp(3),
+                      borderColor: "#FFFFFF",
+                      overflow: "hidden",
+                      backgroundColor: "#EEEEEE",
+                      marginLeft: wp(-12),
+                      zIndex: 1,
+                      elevation: 2,
+                    }}>
+                    {hasValidSecondImage ? (
+                      <Image
+                        source={{ uri: modalSecondUserImage }}
+                        style={{
+                          width: "100%",
+                          height: "100%",
+                        }}
+                        resizeMode="cover"
+                      />
+                    ) : (
+                      <ProfileAvatar
+                        firstName={
+                          percentageMatchData?.firstName ||
+                          percentageMatchData?.name ||
+                          userDetails?.firstName ||
+                          userDetails?.name ||
+                          selectedUser?.user?.firstName ||
+                          selectedUser?.user?.name ||
+                          selectedUser?.friendList?.firstName ||
+                          selectedUser?.friendList?.name ||
+                          selectedUser?.firstName ||
+                          selectedUser?.name
+                        }
+                        lastName={
+                          percentageMatchData?.lastName ||
+                          userDetails?.lastName ||
+                          selectedUser?.user?.lastName ||
+                          selectedUser?.friendList?.lastName ||
+                          selectedUser?.lastName
+                        }
+                        textStyle={{
+                          width: "100%",
+                          height: "100%",
+                          borderRadius: hp(29),
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                        profileTexts={{
+                          fontSize: fontSize(20),
+                          color: "#FFFFFF",
+                          marginTop: 0,
+                          fontWeight: "bold",
+                        }}
+                      />
+                    )}
+                  </View>
+                </View>
+
+                {/* DIVIDER */}
+                <View
+                  style={{
+                    width: 1,
+                    height: hp(50),
+                    backgroundColor: "#D6D9E0",
+                    marginHorizontal: wp(10),
+                  }}
+                />
+
+                {/* MATCH CIRCLE */}
+                <View
+                  style={{
+                    width: hp(64),
+                    height: hp(64),
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}>
+                  <Svg
+                    width={hp(62)}
+                    height={hp(62)}
+                    style={{
+                      position: "absolute",
+                    }}>
+                    <Circle
+                      cx={hp(31)}
+                      cy={hp(31)}
+                      r={hp(28)}
+                      stroke="#E5E7EB"
+                      strokeWidth={hp(5)}
+                      fill="transparent"
+                    />
+
+                    <Circle
+                      cx={hp(31)}
+                      cy={hp(31)}
+                      r={hp(28)}
+                      stroke="#F43F5E"
+                      strokeWidth={hp(5)}
+                      fill="transparent"
+                      strokeLinecap="round"
+                      strokeDasharray={`${2 * Math.PI * hp(28)}`}
+                      strokeDashoffset={
+                        2 *
+                        Math.PI *
+                        hp(28) *
+                        (1 - (Number(modalCompatibility) || 0) / 100)
+                      }
+                      transform={`rotate(-90 ${hp(31)} ${hp(31)})`}
+                    />
+                  </Svg>
+
+                  <Text
+                    style={{
+                      fontSize: fontSize(16),
+                      fontFamily: fontFamily.poppins700,
+                      color: "#111827",
+                      lineHeight: hp(18),
+                    }}>
+                    {modalCompatibility}%
+                  </Text>
+
+                  <Text
+                    style={{
+                      fontSize: fontSize(7),
+                      fontFamily: fontFamily.poppins600,
+                      color: "#F43F5E",
+                      lineHeight: hp(9),
+                    }}>
+                    MATCH
+                  </Text>
+                </View>
+              </View>
+
+              {/* MATCH TITLE */}
+              <Text
+                numberOfLines={1}
+                style={{
+                  textAlign: "center",
+                  marginTop: hp(7),
+                  fontSize: fontSize(18),
+                  fontFamily: fontFamily.poppins700,
+                  color: "#111827",
+                }}>
+                You & {modalPartnerName} Matched
+              </Text>
+
+              {/* VERIFIED */}
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  marginTop: hp(1),
+                }}>
+                {isMatchVerified && (
+                  <View
+                    style={{
+                      width: hp(13),
+                      height: hp(13),
+                      borderRadius: hp(7),
+                      backgroundColor: "#10B981",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      marginRight: wp(5),
+                    }}>
+                    <Text
+                      style={{
+                        color: "#FFFFFF",
+                        fontSize: fontSize(8),
+                        fontFamily: fontFamily.poppins700,
+                      }}>
+                      ✓
+                    </Text>
+                  </View>
+                )}
+
+                <Text
+                  style={{
+                    fontSize: fontSize(10),
+                    fontFamily: fontFamily.poppins400,
+                    color: "#64748B",
+                  }}>
+                  Verified Profile
+                </Text>
+
+                <Text
+                  style={{
+                    marginHorizontal: wp(5),
+                    color: "#94A3B8",
+                    fontSize: fontSize(10),
+                  }}>
+                  •
+                </Text>
+
+                <Text
+                  style={{
+                    fontSize: fontSize(10),
+                    fontFamily: fontFamily.poppins400,
+                    color: "#64748B",
+                  }}>
+                  {matchLookingFor}
+                </Text>
+              </View>
+            </View>
+
+            {/* =========================================
+                PARTNER PREFERENCE HEADER
+            ========================================= */}
+            <View
+              style={{
+                marginHorizontal: wp(20),
+                marginTop: hp(16),
+                flexDirection: "row",
+                alignItems: "flex-start",
+                justifyContent: "space-between",
+              }}>
+              <View
+                style={{
+                  flex: 1,
+                }}>
+                <Text
+                  style={{
+                    fontSize: fontSize(14),
+                    fontFamily: fontFamily.poppins700,
+                    color: "#111827",
+                  }}>
+                  Partner Preference Match
+                </Text>
+
+                <Text
+                  style={{
+                    fontSize: fontSize(11),
+                    fontFamily: fontFamily.poppins400,
+                    color: "#64748B",
+                  }}>
+                  Based on your mutual profile criteria
+                </Text>
+              </View>
+
+              {/* MATCH COUNT */}
+              <View
+                style={{
+                  minWidth: wp(70),
+                  height: hp(24),
+                  paddingHorizontal: wp(10),
+                  borderRadius: hp(20),
+                  backgroundColor: "#ECFDF5",
+                  borderWidth: hp(1),
+                  borderColor: "#A7F3D0",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}>
+                <Text
+                  style={{
+                    fontSize: fontSize(11),
+                    fontFamily: fontFamily.poppins700,
+                    color: "#047857",
+                  }}>
+                  {matchedCountText}
+                </Text>
+              </View>
+            </View>
+
+            {/* =========================================
+                PREFERENCE CARDS
+            ========================================= */}
+            <View
+              style={{
+                marginHorizontal: wp(20),
+                marginTop: hp(10),
+              }}>
+              {displayPreferences.map((prefItem, index) => (
+                <View
+                  key={prefItem.id || index}
+                  style={{
+                    minHeight: hp(64),
+                    marginBottom: hp(10),
+                    paddingHorizontal: wp(10),
+                    paddingVertical: hp(10),
+                    borderRadius: hp(14),
+                    backgroundColor: "#FFFFFF",
+                    borderWidth: hp(1),
+                    borderColor: "#E5E7EB",
+                    flexDirection: "row",
+                    alignItems: "center",
+                    shadowColor: "#000000",
+                    shadowOffset: {
+                      width: 0,
+                      height: 1,
+                    },
+                    shadowOpacity: 0.04,
+                    shadowRadius: 2,
+                    elevation: 1,
+                  }}>
+                  {/* ICON */}
+                  <View
+                    style={{
+                      width: hp(36),
+                      height: hp(36),
+                      borderRadius: hp(12),
+                      backgroundColor: prefItem.iconBackground,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      marginRight: wp(10),
+                    }}>
+                    <Image
+                      source={prefItem.icon}
+                      style={{
+                        width: hp(16),
+                        height: hp(16),
+                        resizeMode: "contain",
+                      }}
+                    />
+                  </View>
+
+                  {/* DETAILS */}
+                  <View
+                    style={{
+                      flex: 1,
+                      paddingRight: wp(8),
+                    }}>
+                    <Text
+                      style={{
+                        fontSize: fontSize(11),
+                        fontFamily: fontFamily.poppins400,
+                        color: "#94A3B8",
+                      }}>
+                      {prefItem.label}
+                    </Text>
+
+                    <Text
+                      numberOfLines={4}
+                      style={{
+                        fontSize: fontSize(14),
+                        fontFamily: fontFamily.poppins700,
+                        color: "#0F172A",
+                      }}>
+                      {prefItem.value}
+                    </Text>
+                  </View>
+
+                  {/* MATCH BADGE */}
+                  <View
+                    style={{
+                      height: hp(24),
+                      paddingHorizontal: wp(12),
+                      borderRadius: hp(50),
+                      backgroundColor:
+                        prefItem.isMatched === false ? "#FEF2F2" : "#ECFDF5",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      flexDirection: "row",
+                    }}>
+                    <Image
+                      source={
+                        prefItem.isMatched === false
+                          ? icons.circle_cancel_icon
+                          : icons.simple_Check_Icon
+                      }
+                      style={{
+                        width: hp(8),
+                        height: hp(8),
+                        resizeMode: "contain",
+                        ...(prefItem.isMatched === false
+                          ? { tintColor: "#EF4444" }
+                          : {}),
+                      }}
+                    />
+
+                    <Text
+                      style={{
+                        marginLeft: wp(5),
+                        fontSize: fontSize(12),
+                        fontFamily: fontFamily.poppins700,
+                        color:
+                          prefItem.isMatched === false ? "#DC2626" : "#047857",
+                      }}>
+                      {prefItem.isMatched === false ? "No Match" : "Match"}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+
+            {/* =========================================
+                ALGORITHM INFO BOX
+            ========================================= */}
+            <View
+              style={{
+                marginHorizontal: wp(20),
+                marginTop: hp(12),
+                minHeight: hp(58),
+                borderRadius: hp(14),
+                backgroundColor: "#F2F5F8",
+                borderWidth: hp(1),
+                borderColor: "#E2E8F0",
+                flexDirection: "row",
+                alignItems: "center",
+                paddingHorizontal: wp(10),
+                paddingVertical: hp(8),
+              }}>
+              {/* ICON */}
+              <View
+                style={{
+                  width: hp(36),
+                  height: hp(36),
+                  borderRadius: hp(12),
+                  backgroundColor: "#9333EA",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  marginRight: wp(10),
+                }}>
                 <Image
-                  source={icons.rightSideIcon}
-                  style={[
-                    style.nextIcon,
-                    {tintColor: step === 2 ? '#E4E4E4' : 'black'},
-                  ]}
+                  source={icons.starIcon}
+                  style={{
+                    width: hp(16),
+                    height: hp(16),
+                    resizeMode: "contain",
+                    tintColor: "white",
+                  }}
+                />
+              </View>
+
+              {/* TEXT */}
+              <Text
+                style={{
+                  flex: 1,
+                  fontSize: fontSize(10),
+                  lineHeight: hp(14),
+                  fontFamily: fontFamily.poppins400,
+                  color: "#475569",
+                }}>
+                Match algorithms evaluate horoscope, lifestyle,{`\n`}and
+                lifestyle habits alongside partner{`\n`}preferences for lifelong
+                compatibility.
+              </Text>
+            </View>
+          </RNScrollView>
+
+          {/* =========================================
+              BOTTOM ACTION BAR
+          ========================================= */}
+          <View
+            style={{
+              position: "absolute",
+              left: 0,
+              right: 0,
+              bottom: 0,
+              minHeight: hp(62),
+              backgroundColor: "#FFFFFF",
+              borderTopWidth: hp(1),
+              borderTopColor: "#F1F5F9",
+              paddingHorizontal: wp(20),
+              paddingVertical: hp(8),
+              flexDirection: "row",
+              alignItems: "center",
+              borderColor: "#E2E8F0",
+            }}>
+            {/* 1. RECEIVED REQUEST ("get req") */}
+            {userDetails?.friendsDetails?.status === "requested" &&
+              userId === userDetails?.friendsDetails?.friend ? (
+              <View
+                style={{
+                  flex: 1,
+                  flexDirection: "row",
+                  alignItems: "center",
+                }}>
+                <Text
+                  style={{
+                    fontSize: fontSize(15),
+                    fontFamily: fontFamily.poppins500,
+                    color: "#7045EB",
+                    marginRight: wp(12),
+                  }}>
+                  Want to accept?
+                </Text>
+
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={() => {
+                    receivedFriendRequestedAccepted(userDetails);
+                  }}
+                  style={{ marginRight: wp(8) }}>
+                  <Image
+                    source={icons.new_Circle_Check_Icon}
+                    style={{
+                      width: hp(42),
+                      height: hp(42),
+                      resizeMode: "contain",
+                    }}
+                  />
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={() => {
+                    receivedFriendRequestedDecline(userDetails);
+                  }}>
+                  <Image
+                    source={icons.new_circle_Cancel_Icon}
+                    style={{
+                      width: hp(42),
+                      height: hp(42),
+                      resizeMode: "contain",
+                    }}
+                  />
+                </TouchableOpacity>
+              </View>
+            ) : friendStatus === "accepted" ||
+              userDetails?.friendsDetails?.status === "accepted" ? (
+              /* 2. ALREADY FRIEND -> SEND MESSAGE */
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => {
+                  setModalVisible(false);
+                  onSendMessagePress(userDetails);
+                }}
+                style={{
+                  flex: 1,
+                  height: hp(44),
+                  borderRadius: hp(25),
+                  borderWidth: hp(1),
+                  borderColor: "#7045EB",
+                  backgroundColor: "#FFFFFF",
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}>
+                <Text
+                  style={{
+                    color: "#7045EB",
+                    fontSize: fontSize(16),
+                    fontFamily: fontFamily.poppins500,
+                  }}>
+                  Send Message
+                </Text>
+              </TouchableOpacity>
+            ) : friendStatus === "requested" ||
+              userDetails?.friendsDetails?.status === "requested" ? (
+              /* 3. REQUEST ALREADY SENT -> REQUEST SENT */
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={removeFriendRequest}
+                style={{
+                  flex: 1,
+                  height: hp(44),
+                  borderRadius: hp(25),
+                  backgroundColor: "#F3EEFF",
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}>
+                <Text
+                  style={{
+                    color: "#7045EB",
+                    fontSize: fontSize(13),
+                    fontFamily: fontFamily.poppins500,
+                  }}>
+                  Request Sent
+                </Text>
+
+                <View
+                  style={{
+                    width: hp(18),
+                    height: hp(18),
+                    borderRadius: hp(9),
+                    backgroundColor: "#7045EB",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    marginLeft: wp(8),
+                  }}>
+                  <Image
+                    source={icons.simple_Check_Icon}
+                    style={{
+                      width: hp(10),
+                      height: hp(10),
+                      resizeMode: "contain",
+                      tintColor: "#FFFFFF",
+                    }}
+                  />
+                </View>
+              </TouchableOpacity>
+            ) : (
+              /* 4. NOT FRIEND / DEFAULT -> SEND REQUEST */
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => {
+                  if (!isProfileCompletedForReq) {
+                    setSelectedUserForRequest(userDetails);
+                    setProfileCompleteModal(true);
+                  } else {
+                    sendFriendRequest();
+                  }
+                }}
+                style={{
+                  flex: 1,
+                  height: hp(44),
+                  borderRadius: hp(25),
+                  backgroundColor: "#7045EB",
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}>
+                <Text
+                  style={{
+                    color: "#FFFFFF",
+                    fontSize: fontSize(13),
+                    fontFamily: fontFamily.poppins600,
+                  }}>
+                  Send Request
+                </Text>
+
+                <Image
+                  source={icons.date_white_send_icon}
+                  style={{
+                    width: hp(16),
+                    height: hp(16),
+                    resizeMode: "contain",
+                    marginLeft: wp(10),
+                  }}
                 />
               </TouchableOpacity>
-            </View>
+            )}
+
+            {/* LIKE / DISLIKE BUTTON */}
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={handleLike}
+              style={{
+                width: hp(44),
+                height: hp(44),
+                marginLeft: wp(8),
+                alignItems: "center",
+                justifyContent: "center",
+              }}>
+              <Image
+                source={
+                  userDetails?.userLikeDetails?.isLike
+                    ? icons.new_Heart_Like_Icon
+                    : icons.new_Heart_Unlike_Icon
+                }
+                style={{
+                  width: hp(44),
+                  height: hp(44),
+                  resizeMode: "contain",
+                }}
+              />
+            </TouchableOpacity>
           </View>
-        </View>
-        {/*</TouchableWithoutFeedback>*/}
+        </SafeAreaView>
       </Modal>
 
       {/*FRIEND BOTTOM SHEET */}
@@ -4277,7 +5228,7 @@ const UserProfileDetailsScreen = () => {
           },
         }}>
         {/* Content inside the bottom sheet */}
-        <View style={{flex: 1}}>
+        <View style={{ flex: 1 }}>
           <View style={style.threeDotBottomSheetContainer}>
             <TouchableOpacity
               onPress={handleShare}
@@ -4303,7 +5254,7 @@ const UserProfileDetailsScreen = () => {
               <Text
                 style={[
                   style.threeDotBottomSheetTittleText,
-                  {textTransform: 'uppercase'},
+                  { textTransform: 'uppercase' },
                 ]}>
                 Copy ID : {userDetails?.userUniqueId}
               </Text>
@@ -4323,7 +5274,7 @@ const UserProfileDetailsScreen = () => {
               style={style.threeDotBottomSheetContainers}>
               <Image
                 source={icons.new_report_icon}
-                style={[style.threeDotBottomSheetIcon, {top: -8}]}
+                style={[style.threeDotBottomSheetIcon, { top: -8 }]}
               />
               <View>
                 <Text style={style.threeDotBottomSheetTittleText}>Report</Text>
@@ -4367,7 +5318,7 @@ const UserProfileDetailsScreen = () => {
                 style={style.threeDotBottomSheetContainers}>
                 <Image
                   source={icons.block_icon}
-                  style={[style.threeDotBottomSheetIcon, {top: -8}]}
+                  style={[style.threeDotBottomSheetIcon, { top: -8 }]}
                 />
 
                 <View>
@@ -4376,7 +5327,7 @@ const UserProfileDetailsScreen = () => {
                     {userDetails?.firstName?.charAt(0).toUpperCase() +
                       userDetails?.firstName?.slice(1) ||
                       userDetails?.name?.charAt(0).toUpperCase() +
-                        userDetails?.name?.slice(1)}
+                      userDetails?.name?.slice(1)}
                   </Text>
 
                   <Text
@@ -4397,7 +5348,7 @@ const UserProfileDetailsScreen = () => {
               style={style.threeDotBottomSheetContainers}>
               <Image
                 source={icons.image_icon}
-                style={[style.threeDotBottomSheetIcon, {top: -8}]}
+                style={[style.threeDotBottomSheetIcon, { top: -8 }]}
               />
               <View>
                 <Text style={style.threeDotBottomSheetTittleText}>
@@ -4428,7 +5379,7 @@ const UserProfileDetailsScreen = () => {
                     style={style.threeDotBottomSheetContainers}>
                     <Image
                       source={icons.unFriend_icon}
-                      style={[style.threeDotBottomSheetIcon, {top: -8}]}
+                      style={[style.threeDotBottomSheetIcon, { top: -8 }]}
                     />
 
                     <View>
@@ -4466,7 +5417,7 @@ const UserProfileDetailsScreen = () => {
                     style={style.threeDotBottomSheetContainers}>
                     <Image
                       source={icons.send_message_icon}
-                      style={[style.threeDotBottomSheetIcon, {top: -8}]}
+                      style={[style.threeDotBottomSheetIcon, { top: -8 }]}
                     />
 
                     <View>
@@ -4504,7 +5455,7 @@ const UserProfileDetailsScreen = () => {
           },
         }}>
         {/* Content inside the bottom sheet */}
-        <View style={{flex: 1}}>
+        <View style={{ flex: 1 }}>
           <View style={style.reportBottomSheetContainer}>
             {(reportReasons.length > 0 || isAboutClicked) && (
               <TouchableOpacity
@@ -4547,12 +5498,12 @@ const UserProfileDetailsScreen = () => {
 
               <TouchableOpacity
                 activeOpacity={0.7}
-                style={{marginTop: hp(9)}}
+                style={{ marginTop: hp(9) }}
                 onPress={handleSubmit}>
                 <LinearGradient
                   colors={['#0D4EB3', '#9413D0']}
-                  start={{x: 0, y: 0}}
-                  end={{x: 1, y: 1.5}}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1.5 }}
                   style={style.RBSSubmitButtonContainer}>
                   <Text style={style.RBSSubmitButtonText}>Submit Report</Text>
                 </LinearGradient>
@@ -4646,8 +5597,8 @@ const UserProfileDetailsScreen = () => {
               }}>
               <LinearGradient
                 colors={['#7045EB', '#4819CB']}
-                start={{x: 0, y: 0}}
-                end={{x: 1, y: 1.5}}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1.5 }}
                 style={style.RBSSubmitModalOkButtonBody}>
                 <Text style={style.RBSSubmitModalOkButtonText}>Okay</Text>
               </LinearGradient>
@@ -4683,8 +5634,8 @@ const UserProfileDetailsScreen = () => {
                 }}>
                 <LinearGradient
                   colors={['#7045EB', '#4819CB']}
-                  start={{x: 0, y: 0}}
-                  end={{x: 1, y: 1}}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
                   style={style.blockModalYesButtonBody}>
                   <Text style={style.blockModalYesText}>Yes</Text>
                 </LinearGradient>
@@ -4727,8 +5678,8 @@ const UserProfileDetailsScreen = () => {
                   onPress={handleConfirmUnFriend}>
                   <LinearGradient
                     colors={['#7045EB', '#4819CB']}
-                    start={{x: 0, y: 0}}
-                    end={{x: 1, y: 1}}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
                     style={style.unFriendModalYesButtonBody}>
                     <Text style={style.unFriendModalYesButtonText}>Yes</Text>
                   </LinearGradient>

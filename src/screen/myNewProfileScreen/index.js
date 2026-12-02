@@ -1,28 +1,31 @@
-import React, {useEffect, useRef, useState} from 'react';
-import {View, Image, TouchableOpacity, Text, Clipboard} from 'react-native';
-import {useSelector} from 'react-redux';
-import {SafeAreaView} from 'react-native-safe-area-context';
-import {fontFamily, fontSize, hp, wp} from '../../utils/helpers';
-import {icons} from '../../assets';
-import {colors} from '../../utils/colors';
-import {ScrollView} from 'react-native-virtualized-view';
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Image, TouchableOpacity, Text, Clipboard } from 'react-native';
+import { useSelector } from 'react-redux';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { fontFamily, fontSize, hp, wp } from '../../utils/helpers';
+import { icons } from '../../assets';
+import { colors } from '../../utils/colors';
+import { ScrollView } from 'react-native-virtualized-view';
 import MyProfileSlideAllImageComponent from '../../components/myProfileSlideAllImageComponent';
-import {useNavigation} from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import RBSheet from 'react-native-raw-bottom-sheet';
 import Toast from 'react-native-toast-message';
 
 const MyNewProfileScreen = () => {
-  const {user} = useSelector(state => state.auth);
-  const {dataCount} = useSelector(state => state.home);
+  const { user } = useSelector(state => state.auth);
+  const { dataCount } = useSelector(state => state.home);
   const accessToken = user?.tokens?.access?.token;
   const navigation = useNavigation();
+
+
+  console.log('======MyNewProfileScreen====', user?.user)
 
   const [selectedTab, setSelectedTab] = useState('Profile Info');
   const [planDetails, setPlanDetails] = useState('');
 
   const bottomSheetRef = useRef(null);
 
-  console.log(' === var ===> ', user?.user?.userUniqueId);
+  console.log(' === Login Auth User Data ===> ', user?.user);
 
   useEffect(() => {
     const fetchUserPlan = async () => {
@@ -202,7 +205,7 @@ const MyNewProfileScreen = () => {
   };
 
   const toastConfigs = {
-    Copied: ({text1}) => (
+    Copied: ({ text1 }) => (
       <View
         style={{
           backgroundColor: '#333333',
@@ -242,7 +245,7 @@ const MyNewProfileScreen = () => {
   };
 
   return (
-    <SafeAreaView style={{flex: 1, backgroundColor: '#F8FAFC'}}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: '#F8FAFC' }}>
       <View
         style={{
           zIndex: 99,
@@ -277,8 +280,8 @@ const MyNewProfileScreen = () => {
 
             elevation: 10, // 🔥 Android
           }}>
-          <View style={{paddingHorizontal: wp(17), marginTop: hp(8)}}>
-            <View style={{flexDirection: 'row', alignItems: 'center'}}>
+          <View style={{ paddingHorizontal: wp(17), marginTop: hp(8) }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <Text
                 style={{
                   color: colors.pureBlack,
@@ -289,7 +292,7 @@ const MyNewProfileScreen = () => {
                 {capitalize(user?.user?.lastName)}
               </Text>
 
-              <View style={{top: -3, marginLeft: wp(10)}}>
+              <View style={{ top: -3, marginLeft: wp(10) }}>
                 {planDetails?.planId?.planName && (
                   <View
                     style={{
@@ -321,7 +324,7 @@ const MyNewProfileScreen = () => {
                       }}>
                       {planDetails?.planId?.planName
                         ? planDetails.planId.planName.charAt(0).toUpperCase() +
-                          planDetails.planId.planName.slice(1).toLowerCase()
+                        planDetails.planId.planName.slice(1).toLowerCase()
                         : 'Plan Name'}
                     </Text>
                   </View>
@@ -329,7 +332,7 @@ const MyNewProfileScreen = () => {
               </View>
             </View>
 
-            <View style={{flexDirection: 'row'}}>
+            <View style={{ flexDirection: 'row' }}>
               <Text
                 style={{
                   color: '#64748B',
@@ -368,7 +371,7 @@ const MyNewProfileScreen = () => {
               </Text>
             </View>
 
-            <View style={{flexDirection: 'row'}}>
+            <View style={{ flexDirection: 'row' }}>
               <Text
                 style={{
                   color: '#64748B',
@@ -460,7 +463,7 @@ const MyNewProfileScreen = () => {
                     height: hp(10),
                     width: hp(10),
                     resizeMode: 'contain',
-                    transform: [{rotate: '180deg'}],
+                    transform: [{ rotate: '180deg' }],
                   }}
                 />
                 <Text
@@ -485,8 +488,8 @@ const MyNewProfileScreen = () => {
           </View>
         </View>
 
-        <View style={{paddingHorizontal: wp(17), marginTop: hp(29)}}>
-          <View style={{flexDirection: 'row', justifyContent: 'space-between'}}>
+        <View style={{ paddingHorizontal: wp(17), marginTop: hp(29) }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Text
               style={{
                 color: colors.pureBlack,
@@ -533,7 +536,7 @@ const MyNewProfileScreen = () => {
           </Text>
         </View>
 
-        <View style={{marginTop: hp(19), paddingHorizontal: wp(17)}}>
+        <View style={{ marginTop: hp(19), paddingHorizontal: wp(17) }}>
           {/* 🔥 TAB CONTAINER */}
           <View
             style={{
@@ -590,7 +593,7 @@ const MyNewProfileScreen = () => {
           </View>
 
           {/* 🔥 TAB CONTENT */}
-          <View style={{marginTop: hp(16)}}>
+          <View style={{ marginTop: hp(16) }}>
             {selectedTab === 'Profile Info' ? (
               <View>
                 <View
@@ -659,7 +662,7 @@ const MyNewProfileScreen = () => {
                       marginTop: hp(31),
                       flexDirection: 'row',
                     }}>
-                    <View style={{width: '55%'}}>
+                    <View style={{ width: '55%' }}>
                       <Text
                         style={{
                           color: '#878787',
@@ -705,7 +708,7 @@ const MyNewProfileScreen = () => {
                       marginTop: hp(26),
                       flexDirection: 'row',
                     }}>
-                    <View style={{width: '55%'}}>
+                    <View style={{ width: '55%' }}>
                       <Text
                         style={{
                           color: '#878787',
@@ -757,7 +760,7 @@ const MyNewProfileScreen = () => {
                       marginTop: hp(26),
                       flexDirection: 'row',
                     }}>
-                    <View style={{width: '55%'}}>
+                    <View style={{ width: '55%' }}>
                       <Text
                         style={{
                           color: '#878787',
@@ -808,7 +811,7 @@ const MyNewProfileScreen = () => {
                       marginTop: hp(26),
                       flexDirection: 'row',
                     }}>
-                    <View style={{width: '55%'}}>
+                    <View style={{ width: '55%' }}>
                       <Text
                         style={{
                           color: '#878787',
@@ -858,7 +861,7 @@ const MyNewProfileScreen = () => {
                       marginTop: hp(26),
                       flexDirection: 'row',
                     }}>
-                    <View style={{width: '55%'}}>
+                    <View style={{ width: '55%' }}>
                       <Text
                         style={{
                           color: '#878787',
@@ -1088,7 +1091,7 @@ const MyNewProfileScreen = () => {
                     </View>
                   </View>
 
-                  <View style={{marginTop: hp(27)}}>
+                  <View style={{ marginTop: hp(27) }}>
                     <Text
                       style={{
                         color: '#878787',
@@ -1201,7 +1204,7 @@ const MyNewProfileScreen = () => {
                       </Text>
                     </View>
 
-                    <View style={{marginTop: hp(26)}}>
+                    <View style={{ marginTop: hp(26) }}>
                       <Text
                         style={{
                           color: '#878787',
@@ -1219,9 +1222,9 @@ const MyNewProfileScreen = () => {
                         }}>
                         {user?.user?.userEducation?.collage
                           ? user?.user?.userEducation?.collage
-                              .charAt(0)
-                              .toUpperCase() +
-                            user?.user?.userEducation?.collage.slice(1)
+                            .charAt(0)
+                            .toUpperCase() +
+                          user?.user?.userEducation?.collage.slice(1)
                           : 'N/A'}
                       </Text>
                     </View>
@@ -1296,7 +1299,7 @@ const MyNewProfileScreen = () => {
                       marginTop: hp(31),
                       flexDirection: 'row',
                     }}>
-                    <View style={{width: '55%'}}>
+                    <View style={{ width: '55%' }}>
                       <Text
                         style={{
                           color: '#878787',
@@ -1346,7 +1349,7 @@ const MyNewProfileScreen = () => {
                       marginTop: hp(27),
                       flexDirection: 'row',
                     }}>
-                    <View style={{width: '55%'}}>
+                    <View style={{ width: '55%' }}>
                       <Text
                         style={{
                           color: '#878787',
@@ -1364,8 +1367,8 @@ const MyNewProfileScreen = () => {
                         }}>
                         {user?.user?.userProfessional?.companyName
                           ? capitalize(
-                              user?.user?.userProfessional?.companyName,
-                            )
+                            user?.user?.userProfessional?.companyName,
+                          )
                           : 'N/A'}
                       </Text>
                     </View>
@@ -1680,12 +1683,12 @@ const MyNewProfileScreen = () => {
                   }}>
                   {user?.user?.userPartner?.state?.length > 0
                     ? user?.user?.userPartner?.state
-                        .map(item =>
-                          item
-                            .replace(/-/g, ' ')
-                            .replace(/\b\w/g, char => char.toUpperCase()),
-                        )
-                        .join(', ')
+                      .map(item =>
+                        item
+                          .replace(/-/g, ' ')
+                          .replace(/\b\w/g, char => char.toUpperCase()),
+                      )
+                      .join(', ')
                     : 'N/A'}
                 </Text>
 
@@ -1708,12 +1711,12 @@ const MyNewProfileScreen = () => {
                   }}>
                   {user?.user?.userPartner?.city?.length > 0
                     ? user?.user?.userPartner?.city
-                        .map(item =>
-                          item
-                            .replace(/-/g, ' ')
-                            .replace(/\b\w/g, char => char.toUpperCase()),
-                        )
-                        .join(', ')
+                      .map(item =>
+                        item
+                          .replace(/-/g, ' ')
+                          .replace(/\b\w/g, char => char.toUpperCase()),
+                      )
+                      .join(', ')
                     : 'N/A'}
                 </Text>
 
@@ -1736,17 +1739,17 @@ const MyNewProfileScreen = () => {
                   }}>
                   {user?.user?.userPartner?.diet?.length > 0
                     ? user?.user?.userPartner?.diet
-                        .map(
-                          item =>
-                            item
-                              .split('_') // ["occasionally", "non", "vegetarian"]
-                              .map(
-                                word =>
-                                  word.charAt(0).toUpperCase() + word.slice(1),
-                              )
-                              .join('-'), // join with dash
-                        )
-                        .join(', ')
+                      .map(
+                        item =>
+                          item
+                            .split('_') // ["occasionally", "non", "vegetarian"]
+                            .map(
+                              word =>
+                                word.charAt(0).toUpperCase() + word.slice(1),
+                            )
+                            .join('-'), // join with dash
+                      )
+                      .join(', ')
                     : 'N/A'}
                 </Text>
 
@@ -1804,7 +1807,7 @@ const MyNewProfileScreen = () => {
           </View>
         </View>
 
-        <View style={{height: hp(50)}} />
+        <View style={{ height: hp(50) }} />
       </ScrollView>
 
       {/* Three Bottom Sheet */}
@@ -1821,7 +1824,7 @@ const MyNewProfileScreen = () => {
             borderTopRightRadius: 20,
           },
         }}>
-        <View style={{marginHorizontal: 17, marginTop: 30}}>
+        <View style={{ marginHorizontal: 17, marginTop: 30 }}>
           <TouchableOpacity
             onPress={() => bottomSheetRef.current.close()}
             style={{
@@ -1899,7 +1902,7 @@ const MyNewProfileScreen = () => {
                 fontFamily: fontFamily.poppins400,
               }}>
               Copy ID :{' '}
-              <Text style={{textTransform: 'uppercase'}}>
+              <Text style={{ textTransform: 'uppercase' }}>
                 {user?.user?.userUniqueId}
               </Text>
             </Text>

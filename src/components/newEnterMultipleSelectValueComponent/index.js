@@ -163,7 +163,7 @@ const styles = StyleSheet.create({
   },
 
   rightText: {
-    fontSize: fontSize(14),
+    fontSize: fontSize(16),
     color: colors.pureBlack,
     marginRight: 6,
     fontWeight: '800',

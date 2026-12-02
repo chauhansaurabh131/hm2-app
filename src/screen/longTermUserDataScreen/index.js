@@ -1,12 +1,12 @@
-import React, {useState} from 'react';
-import {SafeAreaView, View, Text, TouchableOpacity} from 'react-native';
-import {fontFamily, fontSize, hp, wp} from '../../utils/helpers';
-import {colors} from '../../utils/colors';
+import React, { useState } from 'react';
+import { SafeAreaView, View, Text, TouchableOpacity } from 'react-native';
+import { fontFamily, fontSize, hp, wp } from '../../utils/helpers';
+import { colors } from '../../utils/colors';
 import NewDataComponent from '../../components/longtermHomeComponent/newDataComponent';
 import NearByMatchDataComponent from '../../components/longtermHomeComponent/nearByMatchDataComponent';
 import MyMatchesDataComponent from '../../components/longtermHomeComponent/myMatchesDataComponent';
 
-const LongTermUserDataScreen = ({onShowAlert}) => {
+const LongTermUserDataScreen = ({ onShowAlert }) => {
   const [selectedTab, setSelectedTab] = useState('New');
 
   const tabs = ['New', 'My Matches', 'Nearby Matches'];
@@ -24,8 +24,8 @@ const LongTermUserDataScreen = ({onShowAlert}) => {
     }
   };
   return (
-    <SafeAreaView style={{flex: 1, backgroundColor: 'white'}}>
-      <View style={{flex: 1}}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: 'white' }}>
+      <View style={{ flex: 1 }}>
         {/* 🔹 Tabs */}
         <View
           style={{
@@ -54,7 +54,7 @@ const LongTermUserDataScreen = ({onShowAlert}) => {
                 <Text
                   style={{
                     color: colors.pureBlack,
-                    fontSize: fontSize(11),
+                    fontSize: fontSize(12),
                     fontFamily: fontFamily.poppins500,
                   }}>
                   {tab}
@@ -65,7 +65,7 @@ const LongTermUserDataScreen = ({onShowAlert}) => {
         </View>
 
         {/* 🔹 Content */}
-        <View style={{marginTop: hp(0), flex: 1}}>{renderContent()}</View>
+        <View style={{ marginTop: hp(0), flex: 1 }}>{renderContent()}</View>
       </View>
     </SafeAreaView>
   );

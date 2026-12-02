@@ -549,16 +549,28 @@ const NewUserDetailsScreen = () => {
   const handleLike = async () => {
     const likedUserId = userDetails?._id; // The user you want to like/unlike
     const currentIsLike = userDetails?.userLikeDetails?.isLike;
-    const currentIsLikeId = userDetails?.userLikeDetails?._id;
+    const likeId = userDetails?.userLikeDetails?._id || userDetails?.userLikeDetails?.id;
 
-    console.log(' === currentIsLikeId ===> ', currentIsLikeId);
+    console.log(' === likeId ===> ', likeId);
 
     if (currentIsLike === true) {
       // If already liked, remove the like
+      if (!likeId) {
+        console.warn('Cannot remove like: missing likeId');
+        ProfileDisLike();
+        setUserDetails(prevState => ({
+          ...prevState,
+          userLikeDetails: {
+            ...prevState?.userLikeDetails,
+            isLike: false,
+          },
+        }));
+        return;
+      }
 
       try {
         const response = await fetch(
-          `${BASE_URL}/api/v1/user/like/update-like/${currentIsLikeId}`,
+          `${BASE_URL}/api/v1/user/like/update-like/${likeId}`,
           {
             method: 'PUT',
             headers: {
@@ -581,7 +593,7 @@ const NewUserDetailsScreen = () => {
         setUserDetails(prevState => ({
           ...prevState,
           userLikeDetails: {
-            ...prevState.userLikeDetails,
+            ...prevState?.userLikeDetails,
             isLike: false, // Update the isLike to false
           },
         }));
@@ -611,13 +623,22 @@ const NewUserDetailsScreen = () => {
           throw new Error('Failed to add like');
         }
 
+        const resData = await response.json();
+        const createdLikeId =
+          resData?.data?._id ||
+          resData?.data?.id ||
+          (typeof resData?.data === 'string' ? resData.data : null);
+
         ProfileLike();
 
         // Update user details after adding the like
         setUserDetails(prevState => ({
           ...prevState,
           userLikeDetails: {
-            ...prevState.userLikeDetails,
+            ...prevState?.userLikeDetails,
+            ...(typeof resData?.data === 'object' ? resData.data : {}),
+            _id: createdLikeId || prevState?.userLikeDetails?._id,
+            id: createdLikeId || prevState?.userLikeDetails?.id,
             isLike: true, // Update the isLike to true
           },
         }));
@@ -813,9 +834,22 @@ const NewUserDetailsScreen = () => {
   };
 
   const onSendMessagePress = allData => {
+    const friendTarget = allData || userDetails || {};
+    const friendId = friendTarget?._id || friendTarget?.id || targetProfileId;
+    const myId = user?.user?._id || user?.user?.id || user?._id || user?.id;
+
     const userData = {
-      friendList: allData,
-      userList: user?.user,
+      ...friendTarget,
+      friendList: {
+        ...friendTarget,
+        _id: friendId,
+        id: friendId,
+      },
+      userList: {
+        ...(user?.user || {}),
+        _id: myId,
+        id: myId,
+      },
     };
 
     navigation.navigate('ChatUserScreen', {
